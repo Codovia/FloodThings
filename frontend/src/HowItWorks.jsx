@@ -12,11 +12,11 @@ const PIPELINE = [
   ['Early warning', 'Suggested alert drafts → an administrator checks and approves → Telegram'],
 ]
 const FACTORS = [
-  ['Forecast rain, next 24 h', 'IMD rain categories: heavy 64.5 mm, very heavy 115.6 mm, extremely heavy 204.5 mm', 'Flood and drainage'],
+  ['Forecast rain, next 24 h', 'Local thresholds from IMD 1995–2024 gridded rainfall (so Agumbe requires heavier rain than Udupi or dry interior districts), with IMD categories shown', 'Flood and drainage'],
   ['Peak hourly rain', 'Short bursts overwhelm drains even when the daily total is modest', 'Drainage'],
-  ['Rain in the past 5 days', 'Wet ground cannot absorb more water, so runoff rises', 'Flood and drainage'],
+  ['Rain in the past 5 days', 'Wet ground cannot absorb more water, scored against each area’s 2-year 5-day rainfall history', 'Flood and drainage'],
   ['River flow forecast', 'GloFAS forecast vs the 2- and 5-year flood levels of the nearest ~5 km model cell (river not verified)', 'Flood'],
-  ['Ground height', 'Low-lying land floods first (Copernicus GLO-90 elevation)', 'Flood'],
+  ['Ground shape and height', 'Slope, local hollows/valleys, and flat coastal lowlands (<10 m) from a 3×3 Copernicus GLO-90 grid', 'Flood and drainage'],
   ['Past floods', 'Satellite-mapped floods from the Global Flood Database (two Udupi floods, 2005 and 2009)', 'Flood'],
   ['Approved citizen reports', 'Recent reports of blocked drains or flooding, checked by an administrator', 'Drainage'],
 ]
@@ -35,7 +35,7 @@ export default function HowItWorks({ navigate }) {
       { id: 'index', label: 'Risk index', content: <>
     <section className="panel" aria-labelledby="how-index">
       <h2 id="how-index">How the flood and drainage risk is calculated</h2>
-      <p>Each factor below adds points when it passes a threshold: IMD's official rain categories where they exist, otherwise project-chosen thresholds that are stated in the panel. The total gives a level, and the <strong>"Why?"</strong> panel on Home shows every factor's value for your place.</p>
+      <p>Each factor below adds points when it passes a threshold: local rainfall thresholds derived from 30 years of IMD 0.25° gridded rainfall (1995–2024, with IMD categories shown), GloFAS return levels, and Copernicus terrain shape (or project-chosen cutoffs stated in the panel). The total gives a level, and the <strong>"Why?"</strong> panel on Home shows every factor's value and local thresholds for your place.</p>
       <div className="how-levels" aria-label="Risk levels">{['low', 'moderate', 'high', 'severe'].map(l => <span key={l} style={{ '--swatch': LEVEL_COLORS[l] }}>{l[0].toUpperCase() + l.slice(1)}</span>)}</div>
       <div className="how-table"><table>
         <thead><tr><th>Factor</th><th>Why it matters</th><th>Affects</th></tr></thead>

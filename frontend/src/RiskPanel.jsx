@@ -36,7 +36,7 @@ function Factors({ data }) {
   return <>
     <FactorTable title="Flood risk" result={data.flood} />
     <FactorTable title="Drainage / waterlogging risk" result={data.drainage} />
-    <p className="muted">Levels: {data.level_scale}. Thresholds: IMD rainfall categories and GloFAS-style return levels.</p>
+    <p className="muted">Levels: {data.level_scale}. Thresholds: local IMD 1995–2024 rainfall climatology per area (IMD categories shown), GloFAS return levels, terrain shape from Copernicus GLO-90.</p>
   </>
 }
 
@@ -53,7 +53,8 @@ export function RiskWhy({ risk, point }) {
       { id: 'about', label: 'About', content: <>
         <p className="notice">{data.label}</p>
         {data.rain_window && <p className="muted">Rain window {clock(data.rain_window.start)} – {clock(data.rain_window.end)} · checked {clock(data.retrieved_at)}.{point.kind === 'network' && ' Location is an approximate network estimate.'}</p>}
-        <p className="muted">Levels: {data.level_scale}. Thresholds: IMD rainfall categories where they exist, otherwise project-chosen.</p></> }]} />
+        {data.thresholds?.regime && <p className="muted">Rainfall regime: {data.thresholds.regime}{data.thresholds.mean_annual_mm != null ? ` (${data.thresholds.mean_annual_mm} mm/year mean)` : ''}.</p>}
+        <p className="muted">Levels: {data.level_scale}. Thresholds: local IMD 1995–2024 rainfall climatology per area (IMD categories shown), GloFAS return levels, terrain shape from Copernicus GLO-90.</p></> }]} />
   </div>
 }
 

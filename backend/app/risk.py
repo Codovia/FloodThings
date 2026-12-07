@@ -1,14 +1,16 @@
 """Experimental, rule-based flood and drainage risk index for Karnataka.
 
 Transparent factor scoring on real, timestamped inputs (Open-Meteo rainfall, GloFAS
-river discharge, Copernicus elevation, Global Flood Database history, approved
-citizen reports). It is not a trained flood-occurrence model, a calibrated
-probability or an official warning (Phase 12G NO-GO stands). Missing inputs are
-reported as unavailable and never scored as zero risk.
+river discharge, Copernicus elevation/terrain shape, Global Flood Database history,
+approved citizen reports) with local IMD 0.25-degree rainfall climatology thresholds
+(1995-2024). It is not a trained flood-occurrence model, a calibrated probability or
+an official warning (Phase 12G NO-GO stands). Missing inputs are reported as
+unavailable and never scored as zero risk.
 """
 import asyncio
 import hashlib
 import json
+import logging
 import math
 import os
 import statistics
@@ -21,9 +23,11 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from .home_sources import SourceFailure, read_json
+from .regional_thresholds import RainClimatology, rain5d_thresholds, rain24_thresholds, terrain_metrics
 from .weather import number
 from .shelters import authorized
 
+LOG = logging.getLogger('floodpulse')
 router = APIRouter()
 ROOT = Path(__file__).resolve().parents[2]
 BOUNDARY_FILE = ROOT / 'frontend/src/data/karnatakaHomeBoundary.json'
@@ -54,7 +58,9 @@ SOURCES = {
     'elevation': {'name': 'Open-Meteo Elevation API (Copernicus GLO-90)', 'url': 'https://open-meteo.com/en/docs/elevation-api', 'license': 'Copernicus DEM licence; attribution required'},
     'history': {'name': 'Global Flood Database V1 (Udupi 2005, 2009)', 'url': 'https://developers.google.com/earth-engine/datasets/catalog/GLOBAL_FLOOD_DB_MODIS_EVENTS_V1', 'license': 'CC BY-NC 4.0'},
     'reports': {'name': 'FloodPulse approved citizen reports', 'url': None, 'license': 'Private moderated evidence; counts only'},
-    'thresholds': {'name': 'IMD rainfall intensity categories', 'url': IMD_URL, 'license': 'Official classification'},
+    'thresholds': {'name': 'IMD 0.25° gridded rainfall 1995–2024 (local thresholds) and IMD categories',
+                   'url': 'https://www.imdpune.gov.in/cmpg/Griddata/Rainfall_25_Bin.html',
+                   'license': 'Official IMD data; cited'},
 }
 
 
@@ -73,22 +79,35 @@ def factor(key, name, value, unit, points, max_points, status='available', detai
             'max_points': max_points, 'status': status, 'detail': detail, 'source': SOURCES.get(source or key)}
 
 
-def rain_factors(rain):
+def rain_factors(rain, local=None):
     """rain: dict(next24_mm, past5d_mm, peak_mmh) or None when unavailable."""
     if rain is None:
         missing = 'Rainfall forecast unavailable; risk cannot be assessed.'
         return (factor('rain24', 'Forecast rain, next 24 h', None, 'mm', 0, 4, 'unavailable', missing, 'rain'),
                 factor('rain5d', 'Rain in the past 5 days', None, 'mm', 0, 2, 'unavailable', missing, 'rain'),
                 factor('intensity', 'Peak hourly rain, next 24 h', None, 'mm/h', 0, 2, 'unavailable', missing, 'rain'))
-    points, category = imd_category(rain['next24_mm'])
+    next24 = rain['next24_mm']
+    _, category = imd_category(next24)
     past = rain['past5d_mm']
-    past_points = 2 if past >= 150 else 1 if past >= 50 else 0
+    if local is not None:
+        t1, t2, t3, t4 = rain24_thresholds(local)
+        points = 4 if next24 >= t4 else 3 if next24 >= t3 else 2 if next24 >= t2 else 1 if next24 >= t1 else 0
+        rain24_detail = (f"Local thresholds for this area ({local['regime']}; IMD 1995–2024 rainfall): "
+                         f"{t1:.0f} / {t2:.0f} / {t3:.0f} / {t4:.0f} mm. IMD category: {category}.")
+        p1, p2 = rain5d_thresholds(local)
+        past_points = 2 if past >= p2 else 1 if past >= p1 else 0
+        rain5d_detail = f'Saturated ground floods sooner (local thresholds: {p1:.0f} mm, {p2:.0f} mm).'
+    else:
+        points = imd_category(next24)[0]
+        rain24_detail = f'IMD category: {category}. Local climatology unavailable; statewide IMD categories used.'
+        past_points = 2 if past >= 150 else 1 if past >= 50 else 0
+        rain5d_detail = 'Saturated ground floods sooner (project thresholds: 50 mm, 150 mm). Local climatology unavailable; statewide IMD categories used.'
     peak = rain['peak_mmh']
     peak_points = 2 if peak >= 20 else 1 if peak >= 10 else 0
-    return (factor('rain24', 'Forecast rain, next 24 h', round(rain['next24_mm'], 1), 'mm', points, 4,
-                   detail=f'IMD category: {category}.', source='rain'),
+    return (factor('rain24', 'Forecast rain, next 24 h', round(next24, 1), 'mm', points, 4,
+                   detail=rain24_detail, source='rain'),
             factor('rain5d', 'Rain in the past 5 days', round(past, 1), 'mm', past_points, 2,
-                   detail='Saturated ground floods sooner (project thresholds: 50 mm, 150 mm).', source='rain'),
+                   detail=rain5d_detail, source='rain'),
             factor('intensity', 'Peak hourly rain, next 24 h', round(peak, 1), 'mm/h', peak_points, 2,
                    detail='Intense bursts overwhelm drains (project thresholds: 10, 20 mm/h).', source='rain'))
 
@@ -106,11 +125,20 @@ def river_factor(river):
                   detail=f'2-year level {rl2:.0f} m³/s, 5-year level {rl5:.0f} m³/s (Gumbel fit, {HISTORY_YEARS[0]}–{HISTORY_YEARS[1]} annual maxima). {RIVER_LABEL}')
 
 
-def elevation_factor(metres):
-    if metres is None:
-        return factor('elevation', 'Ground height', None, 'm', 0, 1, 'unavailable', 'Elevation unavailable.')
-    return factor('elevation', 'Ground height', round(metres), 'm', 1 if metres < 10 else 0, 1,
-                  detail='Below 10 m counts as low-lying (90 m terrain grid).')
+def terrain_factor(metrics):
+    if metrics is None:
+        return factor('terrain', 'Ground shape and height', None, 'm', 0, 2, 'unavailable',
+                      'Terrain elevation unavailable.', source='elevation')
+    flags = []
+    if metrics['coastal_lowland']:
+        flags.append('coastal lowland (<10 m or flat <30 m coastal plain adjacent to <10 m floodplain)')
+    if metrics['hollow']:
+        flags.append('local hollow (TPI ≤ -5 m, gentle slope)')
+    flag_text = '; '.join(flags) if flags else 'no lowland or hollow penalty'
+    steep_text = ' Steep ground (≥5°) sheds surface water quickly (−1 pt); landslide and flash-runoff risk are not assessed.' if metrics['steep'] else ''
+    detail = f"Slope {metrics['slope_deg']:.1f}°, relief {metrics['tpi_m']:+.1f} m ({flag_text}).{steep_text}"
+    return factor('terrain', 'Ground shape and height', round(metrics['elevation_m']), 'm',
+                  metrics['points'], 2, detail=detail, source='elevation')
 
 
 def history_factor(history):
@@ -133,18 +161,19 @@ def summarise(factors):
     if any(f['id'] == 'rain24' and f['status'] != 'available' for f in factors):
         return {'level': 'unavailable', 'score': None, 'max_score': sum(f['max_points'] for f in factors),
                 'partial': True, 'factors': factors}
-    score = sum(f['points'] for f in factors)
+    score = max(0, sum(f['points'] for f in factors))
     return {'level': level(score), 'score': score, 'max_score': sum(f['max_points'] for f in factors),
             'partial': any(f['status'] == 'unavailable' for f in factors), 'factors': factors}
 
 
-def assess(rain, river=None, elevation=None, history=None, reports=None, point_detail=True, include_river=True, report_radius_km=1):
-    rain24, rain5d, intensity = rain_factors(rain)
+def assess(rain, river=None, terrain=None, history=None, reports=None, point_detail=True, include_river=True, report_radius_km=1, local=None):
+    rain24, rain5d, intensity = rain_factors(rain, local=local)
     flood = [rain24, rain5d]
     drainage = [{**rain24, 'points': min(rain24['points'], 2), 'max_points': 2}, intensity]
     if point_detail:
-        flood += ([river_factor(river)] if include_river else []) + [elevation_factor(elevation), history_factor(history)]
-        drainage += [reports_factor(reports, report_radius_km), elevation_factor(elevation)]
+        tf = terrain_factor(terrain)
+        flood += ([river_factor(river)] if include_river else []) + [tf, history_factor(history)]
+        drainage += [reports_factor(reports, report_radius_km), tf]
     return {'flood': summarise(flood), 'drainage': summarise(drainage)}
 
 
@@ -323,11 +352,19 @@ def reasons(result):
 # ---------- service ----------
 
 class RiskService:
-    def __init__(self, client, cache_dir=None, clock=time.time, geometry=None, sleep=asyncio.sleep):
+    def __init__(self, client, cache_dir=None, clock=time.time, geometry=None, sleep=asyncio.sleep, climatology=None):
         self.client, self.clock, self.sleep = client, clock, sleep
         self.geometry = geometry or load_boundary()
         self.cells = statewide_grid(self.geometry)
         self.cache_dir = Path(cache_dir or os.environ.get('FLOODPULSE_RISK_CACHE_DIR') or ROOT / 'data/tmp/risk_cache')
+        if climatology is not None:
+            self.climatology = climatology
+        else:
+            try:
+                self.climatology = RainClimatology.load()
+            except (OSError, ValueError) as exc:
+                LOG.warning('Local rainfall climatology unavailable; using statewide IMD categories: %s', exc)
+                self.climatology = RainClimatology.empty()
         self.grid_cache, self.point_cache, self.elevation_cache, self.river_history = None, {}, {}, {}
         self.grid_lock, self.point_locks = asyncio.Lock(), {}
         self.area_cache, self.area_locks = {}, {}
@@ -380,15 +417,17 @@ class RiskService:
             cells = []
             for chunk, rains in zip(chunks, await asyncio.gather(*(fetch(c) for c in chunks))):
                 for cell, rain in zip(chunk, rains):
-                    result = assess(rain, point_detail=False)['flood']
+                    local = self.climatology.at(cell['latitude'], cell['longitude'])
+                    result = assess(rain, point_detail=False, local=local)['flood']
                     cells.append({**cell, 'level': result['level'], 'score': result['score'],
+                                  'rain_regime': local['regime'] if local else None,
                                   'rain_24h_mm': rain and round(rain['next24_mm'], 1),
                                   'rain_5d_mm': rain and round(rain['past5d_mm'], 1),
                                   'peak_mmh': rain and round(rain['peak_mmh'], 1)})
             available = sum(c['level'] != 'unavailable' for c in cells)
             body = {'status': 'available' if available == len(cells) else 'partial' if available else 'unavailable',
                     'experimental': True, 'label': LABEL, 'kind': 'rain_only_grid',
-                    'note': 'Statewide grid uses rainfall factors only; open a point for river, terrain, history and reports.',
+                    'note': 'Statewide grid uses rainfall factors with local IMD rainfall thresholds; open a point for river, terrain, history and reports.',
                     'cell_size_degrees': GRID_STEP, 'cells': cells, 'retrieved_at': retrieved.isoformat(),
                     'fresh_until': (retrieved + timedelta(seconds=GRID_TTL if available else 60)).isoformat(),
                     'sources': [SOURCES['rain'], SOURCES['thresholds']]}
@@ -396,16 +435,6 @@ class RiskService:
             body['fresh_until'] = (retrieved + timedelta(seconds=ttl)).isoformat()
             self.grid_cache = {'expires': self.clock() + ttl, 'body': body}
             return body
-
-    async def elevation(self, latitude, longitude):
-        key = (round(latitude, 2), round(longitude, 2))
-        if key not in self.elevation_cache:
-            try:
-                payload, _ = await read_json(self.client, ELEVATION_URL, {'latitude': latitude, 'longitude': longitude})
-                self.elevation_cache[key] = number(payload['elevation'][0], minimum=-500, maximum=9000)
-            except (SourceFailure, ValueError, KeyError, TypeError, IndexError):
-                return None
-        return self.elevation_cache[key]
 
     async def elevation_many(self, points):
         """Batch elevation lookup (provider maximum 100 coordinates); None entries when unavailable."""
@@ -424,6 +453,19 @@ class RiskService:
             except (SourceFailure, ValueError, KeyError, TypeError, IndexError):
                 continue
         return [self.elevation_cache.get(k) for k in keys]
+
+    async def terrain_many(self, points):
+        """Fetch 3x3 0.01-degree elevation stencils in deduplicated batches and compute terrain metrics."""
+        stencils = [
+            [(round(round(lat, 2) + dlat, 2), round(round(lon, 2) + dlon, 2))
+             for dlat in (0.01, 0.0, -0.01)
+             for dlon in (-0.01, 0.0, 0.01)]
+            for lat, lon in points
+        ]
+        unique = list(dict.fromkeys(coord for stencil in stencils for coord in stencil))
+        values = await self.elevation_many(unique)
+        by_coord = dict(zip(unique, values))
+        return [terrain_metrics([by_coord[c] for c in stencil], lat) for (lat, _), stencil in zip(points, stencils)]
 
     async def area(self, latitude, longitude):
         """Screen the ~33 km window around a point: rain, ground height, history and approved reports per cell.
@@ -444,21 +486,26 @@ class RiskService:
                     except (SourceFailure, ValueError, KeyError, TypeError):
                         rains += [None] * len(chunk)
                 coords = [(c['latitude'], c['longitude']) for c in cells]
-                elevations = await self.elevation_many(coords)
+                terrains = await self.terrain_many(coords)
                 history = await run_in_threadpool(historical_context_many, coords)
                 reports = await run_in_threadpool(approved_report_counts, coords, AREA_REPORT_RADIUS_M)
                 places = await run_in_threadpool(directory_places)
                 scored = []
                 for n, cell in enumerate(cells):
                     rain = rains[n]
-                    result = assess(rain, None, elevations[n], history[n], None if reports is None else reports[n],
-                                    include_river=False, report_radius_km=AREA_REPORT_RADIUS_M / 1000)
+                    terrain = terrains[n]
+                    local = self.climatology.at(cell['latitude'], cell['longitude'])
+                    result = assess(rain, None, terrain, history[n], None if reports is None else reports[n],
+                                    include_river=False, report_radius_km=AREA_REPORT_RADIUS_M / 1000, local=local)
                     near = min(((distance_m(cell['latitude'], cell['longitude'], p['latitude'], p['longitude']), p['name']) for p in places), default=None)
                     scored.append({**cell, 'place': near[1] if near and near[0] <= AREA_PLACE_RADIUS_M else None,
                                    'flood': {k: result['flood'][k] for k in ('level', 'score', 'max_score', 'partial')} | {'reasons': reasons(result['flood'])},
                                    'drainage': {k: result['drainage'][k] for k in ('level', 'score', 'max_score', 'partial')} | {'reasons': reasons(result['drainage'])},
                                    'inputs': {'rain_24h_mm': rain and round(rain['next24_mm'], 1), 'rain_5d_mm': rain and round(rain['past5d_mm'], 1),
-                                              'peak_mmh': rain and round(rain['peak_mmh'], 1), 'elevation_m': None if elevations[n] is None else round(elevations[n]),
+                                              'peak_mmh': rain and round(rain['peak_mmh'], 1),
+                                              'elevation_m': None if terrain is None else round(terrain['elevation_m']),
+                                              'slope_deg': None if terrain is None else terrain['slope_deg'],
+                                              'terrain_points': None if terrain is None else terrain['points'],
                                               'historical_flood': history[n], 'approved_reports': None if reports is None else reports[n]}})
                 available = sum(c['flood']['level'] != 'unavailable' for c in scored)
                 ttl = POINT_TTL if available == len(scored) else PARTIAL_TTL if available else 60
@@ -529,13 +576,34 @@ class RiskService:
                 rain = (await self.rain_many([{'latitude': latitude, 'longitude': longitude}]))[0]
             except (SourceFailure, ValueError, KeyError, TypeError):
                 rain = None
-            river, elevation = await asyncio.gather(self.river(latitude, longitude), self.elevation(latitude, longitude))
+            river, terrains = await asyncio.gather(self.river(latitude, longitude), self.terrain_many([(latitude, longitude)]))
+            terrain = terrains[0]
+            local = self.climatology.at(latitude, longitude)
             history = await run_in_threadpool(historical_context, latitude, longitude)
             reports = await run_in_threadpool(approved_report_count, latitude, longitude)
-            result = assess(rain, river, elevation, history, reports)
+            result = assess(rain, river, terrain, history, reports, local=local)
+            if local:
+                t1, t2, t3, t4 = rain24_thresholds(local)
+                p1, p2 = rain5d_thresholds(local)
+                thresholds_meta = {
+                    'basis': 'local_imd_climatology',
+                    'regime': local['regime'],
+                    'mean_annual_mm': local['mean_annual_mm'],
+                    'rain24_mm': [round(t1, 1), round(t2, 1), round(t3, 1), round(t4, 1)],
+                    'rain5d_mm': [round(p1, 1), round(p2, 1)],
+                }
+            else:
+                thresholds_meta = {
+                    'basis': 'statewide_imd',
+                    'regime': None,
+                    'mean_annual_mm': None,
+                    'rain24_mm': [15.6, 64.5, 115.6, 204.5],
+                    'rain5d_mm': [50.0, 150.0],
+                }
             body = {'status': 'available' if rain else 'unavailable', 'experimental': True, 'label': LABEL,
                     'location': {'latitude': latitude, 'longitude': longitude},
                     'rain_window': rain and {'start': rain['window_start'], 'end': rain['window_end']},
+                    'thresholds': thresholds_meta,
                     **result, 'retrieved_at': retrieved.isoformat(),
                     'fresh_until': (retrieved + timedelta(seconds=POINT_TTL if rain else 60)).isoformat(),
                     'level_scale': '0–1 low · 2–3 moderate · 4–5 high · 6+ severe',

@@ -3,6 +3,12 @@
 > Historical research record. Links to other research documents point to files archived in tag `archive/research-2026-10-16`.
 
 
+## Karnataka 0.25° daily rainfall climatology (IMD Pune 1995–2024), 2026-12-07
+
+- **Source:** [IMD Pune 0.25° × 0.25° daily gridded rainfall](https://www.imdpune.gov.in/cmpg/Griddata/Rainfall_25_Bin.html) (`https://www.imdpune.gov.in/cmpg/Griddata/rainfall.php`), Pai D.S. et al. (2014), *Mausam* 65(1):1–18. Gauge-based daily gridded rainfall for India (`135 × 129 × ndays` float32 little-endian; missing value `-999`).
+- **Scope & processing:** 30 annual binary files (`1995–2024`) downloaded to gitignored `data/tmp/imd_rain_025/` with byte-size validation and SHA-256 checksums recorded in `data/reference/karnataka_rain_climatology_v1/climatology.json`. Filtered to `11.0°–19.0°N, 73.5°–79.0°E`, keeping land nodes with `≥25` valid years (`≥95%` non-missing days per year). Per node, computes mean annual rainfall and method-of-moments Gumbel return levels (`rl2_1d`, `rl5_1d`, `rl10_1d`, `rl2_5d`, `rl5_5d`).
+- **Use & limits:** Supplies local rainfall regime and return-level thresholds for FloodPulse's experimental risk index (`backend/app/regional_thresholds.py`, `backend/app/risk.py`). Raw IMD binary files are not redistributed; only derived per-node statistics are committed. Live forecasts from Open-Meteo are compared against this gauge-based climatology without bias correction.
+
 ## Stage 3E5 — Belagavi incidence audited; official GIS reference unavailable, 2026-10-06
 
 The exact retained 200×200 Stage 3E4 tile and its three source scenes are read-only inputs. All scenes are S1A/IW/VV+VH/descending/relative orbit 63; acquisitions are July 5 and 17 at 00:47:32 UTC, and July 29 at 00:47:33 UTC. Each has **40,000 unmasked angle cells, 40,000 valid VV/VH cells and 40,000 intersections**. These are cells on the retained 10 m processing grid, not independent 10 m angle measurements. Source approximate angle nominal scale is about 16.083 km; the catalogue lists 20 km. Full source IDs/projections, masks and footprints remain local.
