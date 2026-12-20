@@ -11,9 +11,16 @@ export function validShelterDirectory(data, now = Date.now()) {
     Date.parse(s.verification_expires_at) > now && s.demonstration === (data.mode === 'demonstration'))
 }
 
-export default function useShelterDirectory(point, active) {
-  const query = point ? '?' + new URLSearchParams({ latitude: point.latitude, longitude: point.longitude }) : ''
-  const url = '/api/shelters' + query
+export default function useShelterDirectory(point, active, districtId = '') {
+  const params = new URLSearchParams()
+  if (point) {
+    params.set('latitude', point.latitude)
+    params.set('longitude', point.longitude)
+  } else if (districtId) {
+    params.set('district_id', districtId)
+  }
+  const qs = params.toString()
+  const url = '/api/shelters' + (qs ? '?' + qs : '')
   const refresh = useRef(async () => null)
   const [view, setView] = useState({ url: null, data: null, loading: false, error: null, checkedAt: null })
   useEffect(() => {

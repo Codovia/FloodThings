@@ -7,6 +7,7 @@ import { usePlaceLookup } from './AddressLine.jsx'
 import { useWide } from './ScreenTabs.jsx'
 import useFitGuard from './useFitGuard.js'
 import useHomeGeolocation, {MAX_WEATHER_ACCURACY_M} from './useHomeGeolocation.js'
+import { readStoredDistrict, writeStoredDistrict } from './districtStorage.js'
 import { STRINGS } from './strings.js'
 
 const WeatherLocationSelector = lazy(() => import('./WeatherLocationSelector.jsx'))
@@ -40,7 +41,8 @@ export default function App() {
  // Three separate identities: district evidence filter, weather point, map cell.
  // A district without a verified point never changes weather coordinates.
  const [selectedPoint,setSelectedPoint]=useState(null)
- const [districtId,setDistrictId]=useState(''),[district,setDistrict]=useState(null)
+ const initialDistrict=useMemo(()=>readStoredDistrict(),[])
+ const [districtId,setDistrictId]=useState(initialDistrict?.id||''),[district,setDistrict]=useState(initialDistrict||null)
  const [evidenceFeature,setEvidenceFeature]=useState(null)
  const [shelterMapTarget,setShelterMapTarget]=useState(null)
  const [nearestRequest,setNearestRequest]=useState(0)
@@ -60,9 +62,9 @@ export default function App() {
  const selectorPage=publicPage&&path!=='/flood-map'&&path!=='/report'&&path!=='/alerts'&&path!=='/how-it-works'&&path!=='/model-performance'&&path!=='/privacy'
  const sheltersPage=path==='/shelters'
  const info=pageInfo[path]
- function chooseDistrict(next){manualRevision.current++;homeLocation.cancel();setDistrictId(next?.id||'');setDistrict(next||null);setEvidenceFeature(null)}
- function filterDistrict(id,record){manualRevision.current++;homeLocation.cancel();setDistrictId(id);setDistrict(record||null);setEvidenceFeature(null)}
- function choosePoint(next){manualRevision.current++;homeLocation.cancel();if(next.district_id)setDistrictId(next.district_id);if(next.latitude===point.latitude&&next.longitude===point.longitude&&weatherPage)session.refresh(next);setSelectedPoint({...next})}
+ function chooseDistrict(next){manualRevision.current++;homeLocation.cancel();const id=next?.id||'';writeStoredDistrict(id);setDistrictId(id);setDistrict(next||null);setEvidenceFeature(null);if(!id)setSelectedPoint(null)}
+ function filterDistrict(id,record){manualRevision.current++;homeLocation.cancel();writeStoredDistrict(id||'');setDistrictId(id);setDistrict(record||null);setEvidenceFeature(null)}
+ function choosePoint(next){manualRevision.current++;homeLocation.cancel();if(next.district_id){writeStoredDistrict(next.district_id);setDistrictId(next.district_id);if(next.district_name)setDistrict({id:next.district_id,name:next.district_name})}if(next.latitude===point.latitude&&next.longitude===point.longitude&&weatherPage)session.refresh(next);setSelectedPoint({...next})}
  return <>
   <AppHeader path={path} navigate={navigate} mode={deploymentMode} />
   <main id="page-content" className={'app-content page-'+(path==='/'?'home':path.slice(1))}>

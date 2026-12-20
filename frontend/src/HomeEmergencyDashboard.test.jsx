@@ -20,7 +20,7 @@ it('shows weather and exact unavailable flood wording while removing Home histor
 })
 it('district-only fallback cannot display cached default weather or invent a point',async()=>{
  const p=props();render(<HomeEmergencyDashboard {...p} point={null} districtId="fixture" district={{name:'Fixture district'}}/>);
- expect(screen.queryByRole('heading',{name:'27 °C'})).toBeNull();expect(mapProps.current).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Show map'}));await settle();expect(mapProps.current.point).toBeNull();expect(fetch.mock.calls.map(([u])=>u).sort()).toEqual(['/api/official/districts','/api/official/warnings'])
+ expect(screen.queryByRole('heading',{name:'27 °C'})).toBeNull();expect(mapProps.current).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Show map'}));await settle();expect(mapProps.current.point).toBeNull();expect(fetch.mock.calls.map(([u])=>u).sort()).toEqual(['/api/official/districts','/api/official/warnings?district_id=fixture'])
  fireEvent.click(screen.getByText('Choose district only'));expect(p.chooseDistrict).toHaveBeenCalledWith({id:'test-district',name:'Fixture district'})
  fireEvent.click(screen.getByText('Choose fixture locality'));expect(p.choosePoint).toHaveBeenCalledWith(expect.objectContaining({locality_id:'test-only'}))
 })

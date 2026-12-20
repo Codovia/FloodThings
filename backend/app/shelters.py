@@ -130,18 +130,26 @@ class ShelterStore:
     def logout(self,token):
         with self.engine.begin() as c:c.execute(delete(sessions).where(sessions.c.token_hash==digest(token)))
 
-    def rows(self,public=False,latitude=None,longitude=None,offset=0,limit=100):
+    def rows(self,public=False,latitude=None,longitude=None,district_id=None,offset=0,limit=100):
         timestamp=now();is_demo=mode()=='demonstration'
         query=select(shelters,districts.c.name.label('district_name')).join(districts,(districts.c.version==shelters.c.district_version)&(districts.c.id==shelters.c.district_id)).where(shelters.c.demonstration==is_demo)
         if public:query=query.where(shelters.c.status=='open',shelters.c.verified_at>timestamp-timedelta(hours=VERIFICATION_HOURS))
+        if district_id is not None:query=query.where(shelters.c.district_id==district_id)
         if latitude is not None:
             distance=func.ST_DistanceSphere(shelters.c.entrance,func.ST_SetSRID(func.ST_MakePoint(longitude,latitude),4326))/1000
             query=query.add_columns(distance.label('straight_line_km')).order_by(distance.asc().nulls_last(),shelters.c.name,shelters.c.id)
         else:query=query.order_by(shelters.c.name,shelters.c.id)
         with self.engine.connect().execution_options(postgresql_readonly=True) as c:
+            if district_id is not None:
+                version=c.execute(select(active.c.version).where(active.c.singleton==1)).scalar_one_or_none()
+                known=c.execute(select(districts.c.id).where(districts.c.version==version,districts.c.id==district_id)).scalar_one_or_none()
+                if not known:raise HTTPException(404,'Unknown district identifier')
             rows=c.execute(query.limit(limit).offset(offset)).mappings().all()
             total=c.execute(select(func.count()).select_from(query.order_by(None).subquery())).scalar_one()
-        return {'status':'available','mode':mode(),'shelters':[serialize(r,public,latitude,longitude) for r in rows],'total':total,'limit':limit,'offset':offset,'retrieved_at':timestamp.isoformat(),'verification_valid_hours':VERIFICATION_HOURS}
+        scope='point' if latitude is not None else ('district' if district_id is not None else 'statewide')
+        result={'status':'available','mode':mode(),'scope':scope,'shelters':[serialize(r,public,latitude,longitude) for r in rows],'total':total,'limit':limit,'offset':offset,'retrieved_at':timestamp.isoformat(),'verification_valid_hours':VERIFICATION_HOURS}
+        if district_id is not None:result['district_id']=district_id
+        return result
 
     def save(self,payload,actor,shelter_id=None):
         timestamp=now();is_demo=mode()=='demonstration'
@@ -278,6 +286,6 @@ def history(identity:uuid.UUID,user=Depends(authorized),store=Depends(get_store)
 
 
 @router.get('/api/shelters')
-def public_shelters(latitude:float|None=Query(None,ge=-90,le=90,allow_inf_nan=False),longitude:float|None=Query(None,ge=-180,le=180,allow_inf_nan=False),offset:int=Query(0,ge=0),limit:int=Query(100,ge=1,le=100),store=Depends(get_store)):
+def public_shelters(latitude:float|None=Query(None,ge=-90,le=90,allow_inf_nan=False),longitude:float|None=Query(None,ge=-180,le=180,allow_inf_nan=False),district_id:str|None=Query(None,min_length=1,max_length=100),offset:int=Query(0,ge=0),limit:int=Query(100,ge=1,le=100),store=Depends(get_store)):
     if (latitude is None)!=(longitude is None):raise HTTPException(422,'Supply both origin coordinates or neither')
-    return execute(store.rows,public=True,latitude=latitude,longitude=longitude,offset=offset,limit=limit)
+    return execute(store.rows,public=True,latitude=latitude,longitude=longitude,district_id=district_id,offset=offset,limit=limit)

@@ -1,4 +1,5 @@
 import React from 'react'
+import { STRINGS } from './strings.js'
 
 export const OFFICIAL_COLOURS = { red: '#d32f2f', orange: '#ef6c00', yellow: '#f9d71c', green: '#43a047' }
 const NAMES = { red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green' }
@@ -42,7 +43,7 @@ export function ImdCard({ official, point }) {
           <span>{weekday(d.date)}</span><i style={{ background: OFFICIAL_COLOURS[d.level] || '#8a8f98' }} aria-hidden="true" /><small>{NAMES[d.level] || 'Unavailable'}</small></li>)}</ol>
         <NowcastLine nowcast={data.nowcast} />
         {point?.kind === 'network' && <p className="muted"><span className="label-long">Approximate network location — the district may be wrong.</span><span className="label-short">Approximate location; district may be wrong.</span></p>}
-      </> : <p>{point ? imd?.message || 'IMD district warning unavailable.' : 'Choose your place to see its official IMD district warning.'}</p>}
+      </> : <p>{point ? imd?.message || 'IMD district warning unavailable.' : STRINGS.warnings.chooseDistrictAction}</p>}
   </article>
 }
 

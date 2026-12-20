@@ -23,39 +23,36 @@ async function clientName(gps, job) {
   if (!gps && (!['ipGeolocation','ip geolocation'].includes(body.lookupSource) || !Number.isFinite(body.latitude) || Math.abs(body.latitude)>90 || !Number.isFinite(body.longitude) || Math.abs(body.longitude)>180)) throw Error('Invalid network estimate')
   return { ...(gps || { latitude: body.latitude, longitude: body.longitude, kind: 'network', accuracy_m: null }), name: name.trim(), name_source: CLIENT_SOURCE, name_accuracy: 'approximate_provider_label', administrative_identity_status: 'unverified', country_code: body.countryCode }
 }
-export default function useHomeGeolocation(active, manualRevision, hasSelection, onSelect) {
-  const initialized = useRef(false), pending = useRef(null), live = useRef(active), select = useRef(onSelect)
-  live.current = active; select.current = onSelect
-  const [state, setState] = useState({ status: 'idle', message: 'Choose a place or allow location access.', gps: null })
+export default function useHomeGeolocation(active, manualRevision, hasSelection, onSelect, onFallback = null) {
+  const pending = useRef(null), live = useRef(active), select = useRef(onSelect), fallback = useRef(onFallback)
+  live.current = active; select.current = onSelect; fallback.current = onFallback
+  const [state, setState] = useState({ status: 'idle', message: 'Choose your Karnataka district, or use your location for local weather and risk.', gps: null })
   function cancel() {
     if (pending.current) { clearTimeout(pending.current.timer); pending.current.gps?.abort(); pending.current.controller?.abort(); pending.current = null }
     if (live.current) setState(s => ({ ...s, status: 'manual', gps: null, message: 'Place you selected. Location access is optional.' }))
   }
   function request() {
     if (!live.current || pending.current) return
-    if (window.isSecureContext !== true) { setState(s => ({ ...s, status: 'insecure', message: 'Location requires a secure connection. Search for a place instead.' })); return }
-    if (!navigator.geolocation?.watchPosition && !navigator.geolocation?.getCurrentPosition) { setState(s => ({ ...s, status: 'unsupported', message: 'Location access is unavailable in this browser. Search for a place instead.' })); return }
+    if (window.isSecureContext !== true) { setState(s => ({ ...s, status: 'insecure', message: 'Location requires a secure connection. Choose your district or search for a place instead.' })); return }
+    if (!navigator.geolocation?.watchPosition && !navigator.geolocation?.getCurrentPosition) { setState(s => ({ ...s, status: 'unsupported', message: 'Location access is unavailable in this browser. Choose your district or search for a place instead.' })); return }
     const job = { revision: manualRevision.current, timer: null, controller: new AbortController(), gps: new AbortController() }; pending.current = job
-    setState(s => ({ ...s, status: 'requesting', message: 'Waiting for location permission… You can also search for a place.' }))
+    setState(s => ({ ...s, status: 'requesting', message: 'Waiting for location permission… You can also choose a district or search for a place.' }))
     function finish(message, status) {
       if (pending.current !== job || !live.current || job.revision !== manualRevision.current) return false
       clearTimeout(job.timer); pending.current = null
-      if (message) setState(s => ({ ...s, status, message }))
+      if (message) setState(s => ({ ...s, status, gps: null, message }))
       return true
     }
-    function networkFallback(message, status) {
+    function fallbackToDistrict(message, status) {
       if (job.browserDone || pending.current !== job || !live.current || job.revision !== manualRevision.current) return
       job.browserDone = true
       job.gps.abort()
       clearTimeout(job.timer)
-      setState({ status, gps: null, message: message + ' Checking a separate approximate network city estimate…' })
-      job.timer = setTimeout(() => { job.controller.abort(); finish(message + ' Network estimate unavailable; select your town.', status) }, GPS_TIMEOUT_MS)
-      void clientName(null, job).then(named => {
-        if (pending.current !== job || !live.current || job.revision !== manualRevision.current) return
-        finish(); setState({ status: 'network', gps: null, message: 'Approximate network city estimate · BigDataCloud · uncertainty unknown. Weather is for the estimated point. Confirm your town before navigation or reporting.' }); select.current(named)
-      }).catch(() => { if (pending.current === job) finish(message + ' Network estimate unavailable; select your town.', status) })
+      pending.current = null
+      setState({ status, gps: null, message })
+      fallback.current?.()
     }
-    job.timer = setTimeout(() => networkFallback('Location request timed out.', 'timeout'), GPS_TIMEOUT_MS)
+    job.timer = setTimeout(() => fallbackToDistrict('Location request timed out. Choose your district or try again.', 'timeout'), GPS_TIMEOUT_MS)
     const progress = p => {
       if (job.browserDone || pending.current !== job || !live.current || job.revision !== manualRevision.current) return
       clearTimeout(job.timer) // A first fix arrived; the improvement window now bounds the attempt.
@@ -67,7 +64,7 @@ export default function useHomeGeolocation(active, manualRevision, hasSelection,
       const c = result?.coords, accuracy = c?.accuracy
       if (!Number.isFinite(c?.latitude) || Math.abs(c.latitude) > 90 || !Number.isFinite(c?.longitude) || Math.abs(c.longitude) > 180 || !Number.isFinite(accuracy) || accuracy < 0 || !Number.isFinite(result.timestamp) || result.timestamp > Date.now() + 1000 || Date.now() - result.timestamp > 60000) { finish('The returned location or its accuracy could not be verified. Search for a place instead.', 'invalid'); return }
       if (accuracy > MAX_WEATHER_ACCURACY_M) {
-        networkFallback(`Approximate location — select your town. Browser-reported accuracy: ±${Math.round(accuracy)} m; this browser fix is not used.`, 'coarse')
+        fallbackToDistrict(`Approximate location — choose your district or select your town. Browser-reported accuracy: ±${Math.round(accuracy)} m; this browser fix is not used.`, 'coarse')
         return
       }
       const gpsBase = { name: 'GPS-selected point', latitude: c.latitude, longitude: c.longitude, accuracy_m: accuracy, gps_timestamp: result.timestamp, kind: 'gps' }
@@ -103,11 +100,10 @@ export default function useHomeGeolocation(active, manualRevision, hasSelection,
           finish(); setState({ status: coverage, message: `Your device location (±${Math.round(accuracy)} m). The place name is unavailable; search for your town to name it.` + (coverage === 'outside' ? ' Your location is outside Karnataka.' : coverage === 'uncertain' ? ' Border coverage uncertain.' : ''), gps })
         }
       } })()
-    }, error => error?.name === 'AbortError' ? undefined : error?.code === undefined ? finish('Location access is blocked by this browser. Search for a place instead.', 'unavailable') : networkFallback(error.code === 1 ? 'Location permission was denied. Search for a place instead.' : error.code === 3 ? 'Location request timed out. Search for a place or try again.' : 'Location could not be determined. Search for a place instead.', error.code === 1 ? 'denied' : error.code === 3 ? 'timeout' : 'unavailable'))
+    }, error => error?.name === 'AbortError' ? undefined : error?.code === undefined ? finish('Location access is blocked by this browser. Choose your district or search for a place instead.', 'unavailable') : fallbackToDistrict(error.code === 1 ? 'Location permission was denied. Choose your district or search for a place instead.' : error.code === 3 ? 'Location request timed out. Choose your district or try again.' : 'Location could not be determined. Choose your district or search for a place instead.', error.code === 1 ? 'denied' : error.code === 3 ? 'timeout' : 'unavailable'))
   }
   useEffect(() => {
-    if (active && !initialized.current) { initialized.current = true; markAttempted(); if (!hasSelection) request() }
-    return () => { if (pending.current) { clearTimeout(pending.current.timer); pending.current.gps?.abort(); pending.current.controller?.abort(); pending.current = null; setState(s => ({ ...s, status: 'cancelled', message: 'Location request cancelled when leaving Home. Search for a place or choose Use my location.' })) } }
-  }, [active]) // One automatic request during this App lifetime; explicit retries only.
+    return () => { if (pending.current) { clearTimeout(pending.current.timer); pending.current.gps?.abort(); pending.current.controller?.abort(); pending.current = null; setState(s => ({ ...s, status: 'cancelled', message: 'Location request cancelled when leaving Home. Choose a district or use my location.' })) } }
+  }, [active]) // Explicit user trigger only; never auto-requests GPS or IP geolocation on mount.
   return { ...state, request, cancel }
 }

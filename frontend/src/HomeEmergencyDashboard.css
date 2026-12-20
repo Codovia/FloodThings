@@ -192,3 +192,7 @@
  .page-home .home-map-frame:not(.overlays-closed) .map-layers{top:52px}
 }
 
+
+.page-home .district-chooser-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.page-home .district-chooser-controls input,.page-home .district-chooser-controls select{min-height:36px;padding:6px 8px;border:1px solid #9fb3ae;border-radius:6px;font:inherit;background:#fff}
+.page-home .district-chooser-matches{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px}

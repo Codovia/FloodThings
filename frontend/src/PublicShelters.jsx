@@ -50,7 +50,7 @@ export default function PublicShelters({point=null,active,overview=false,mapTarg
   const selectedKey=useRef(key);selectedKey.current=key
   useEffect(()=>{selectedKey.current=enabled?key:null;setNavigation(null);setNavigationNotice(null);setRoute(null);return()=>{selectedKey.current=null}},[key,enabled])
   useEffect(()=>{if(!navigation)return;const timer=setTimeout(()=>setNavigation(null),5000);return()=>clearTimeout(timer)},[navigation])
-  const current=useShelterDirectory(point,enabled),source=current.data
+  const current=useShelterDirectory(point,enabled,districtId),source=current.data
   const data=source?{...source,shelters:source.shelters.filter(s=>!districtId||s.district_id===districtId)}:null
   // Nearest first; shelters without a distance keep their directory order at the end.
   const ordered=data?data.shelters.map((s,i)=>[s,i]).sort(([a,i],[b,j])=>(a.straight_line_km??Infinity)-(b.straight_line_km??Infinity)||i-j).map(([s])=>s):[]
