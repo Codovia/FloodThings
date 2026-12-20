@@ -59,9 +59,6 @@ export default function App() {
  // A located or tapped point is shown by its place name and PIN code on every page; weather still uses selectedPoint.
  const place=usePlaceLookup(selectedPoint)
  const shownPoint=useMemo(()=>place.place&&selectedPoint?{...point,name:place.place}:point,[point,place.place,selectedPoint])
- const publicPage=path !== '/admin' && !!pageInfo[path]
- const selectorPage=publicPage&&path!=='/flood-map'&&path!=='/report'&&path!=='/alerts'&&path!=='/how-it-works'&&path!=='/model-performance'&&path!=='/privacy'
- const sheltersPage=path==='/shelters'
  const info=pageInfo[path]
  function chooseDistrict(next){manualRevision.current++;homeLocation.cancel();const id=next?.id||'';writeStoredDistrict(id);setDistrictId(id);setDistrict(next||null);setEvidenceFeature(null);if(!id)setSelectedPoint(null)}
  function filterDistrict(id,record){manualRevision.current++;homeLocation.cancel();writeStoredDistrict(id||'');setDistrictId(id);setDistrict(record||null);setEvidenceFeature(null)}
@@ -72,14 +69,16 @@ export default function App() {
    <section className={'page-intro'+(['/','/flood-map','/admin'].includes(path)?' visually-hidden':'')}><div><p className="eyebrow">{info?.[0] || 'PAGE NOT FOUND'}</p><h1 ref={heading} tabIndex={-1}>{info?.[1] || 'This page is unavailable'}</h1><p>{info?.[2] || 'Choose a page from the navigation to continue.'}</p></div></section>
    <Suspense fallback={<p role="status" className="muted">{STRINGS.common.loading}</p>}>
     {path==='/'&&<HomeEmergencyDashboard point={homePoint} district={district} districtId={districtId} session={session} location={homeGpsUnusable?{...homeLocation,status:'coarse',gps:null,message:'Approximate location — select your town. This GPS accuracy cannot support local Home weather or river focus.'}:homeLocation} choosePoint={choosePoint} chooseDistrict={chooseDistrict} navigate={navigate} onNearestShelter={()=>{setNearestRequest(n=>n+1);navigate('/shelters')}} onReportHere={spot=>{setReportSpot({name:spot.name,latitude:spot.latitude,longitude:spot.longitude});navigate('/report')}}/> }
-    {publicPage&&path!=='/'&&path!=='/report'&&path!=='/alerts'&&<div className="wireframe-workspace">
-     <div hidden={!selectorPage} className="workspace-information" aria-label="Selected district and services">
-      <WeatherLocationSelector point={shownPoint} chosen={!!selectedPoint||weatherPage} onSelect={choosePoint} compact externalMap active={selectorPage} selectedDistrictId={districtId} onDistrict={chooseDistrict}/>
+    {path==='/shelters'&&<div className="wireframe-workspace">
+     <div className="workspace-information" aria-label="Selected district and services">
+      <WeatherLocationSelector point={shownPoint} chosen={!!selectedPoint||weatherPage} onSelect={choosePoint} compact externalMap active selectedDistrictId={districtId} onDistrict={chooseDistrict}/>
       {districtId&&<p className="district-context" role="status">District filter: <strong>{district?.name||districtId.replace(/^nic:|\.nic\.in$/g,'')}</strong>.</p>}
-      <div hidden={!sheltersPage} className="shelter-sections"><PublicShelters point={selectedPoint} onLocate={choosePoint} nearestRequest={nearestRequest} active={sheltersPage} overview={false} mapTarget={path==='/shelters'&&wide?shelterMapTarget:null} districtId={districtId} navigationBounds={district?.navigation_bounds}/></div>
+      <div className="shelter-sections"><PublicShelters point={selectedPoint} onLocate={choosePoint} nearestRequest={nearestRequest} active overview={false} mapTarget={wide?shelterMapTarget:null} districtId={districtId} navigationBounds={district?.navigation_bounds}/></div>
      </div>
-     {path==='/shelters'&&wide&&<section className="panel workspace-map shelter-map-stage" ref={setShelterMapTarget} aria-label="Shelter geographic context"/>}
-     {path==='/flood-map'&&<FloodIntelligenceMap point={selectedPoint} onPoint={choosePoint} navigate={navigate} selectedDistrictId={districtId} onDistrictChange={filterDistrict} selectedFeatureId={evidenceFeature} onFeatureChange={setEvidenceFeature}/>}
+     {wide&&<section className="panel workspace-map shelter-map-stage" ref={setShelterMapTarget} aria-label="Shelter geographic context"/>}
+    </div>}
+    {path==='/flood-map'&&<div className="wireframe-workspace">
+     <FloodIntelligenceMap point={selectedPoint} onPoint={choosePoint} navigate={navigate} selectedDistrictId={districtId} onDistrictChange={filterDistrict} selectedFeatureId={evidenceFeature} onFeatureChange={setEvidenceFeature}/>
     </div>}
     {path==='/alerts'&&<AlertSubscription navigate={navigate}/>}
     {path==='/how-it-works'&&<HowItWorks navigate={navigate}/>}

@@ -213,9 +213,9 @@ export default function PublicShelters({point=null,active,overview=false,mapTarg
     </div>
     {/* Laptop: list here, map in the right-hand panel. Phone: Shelters | Map | Help tabs. */}
     <ScreenTabs className="shelter-tabs" label="Shelter sections" active={tab} onActive={setTab} tabs={[
-      {id:'list',label:'Shelters',content:<>{listView}{wide&&<OfficialHelp prominent={!!data&&!data.shelters.length}/>}{wide&&!(data?.shelters.length>0)&&<p className="shelter-limits"><Popup label="Limitations" title="Availability and navigation limitations">{limits}</Popup></p>}</>},
+      {id:'list',label:'Shelters',content:<>{listView}{wide&&<OfficialHelp prominent={!!data&&!data.shelters.length}/>}{wide&&!(data?.shelters.length>0)&&<div className="shelter-limits"><Popup label="Limitations" title="Availability and navigation limitations">{limits}</Popup></div>}</>},
       !mapTarget&&{id:'map',label:'Map',content:enabled?<div className="shelter-inline-map">{mapView}</div>:null},
-      !wide&&{id:'help',label:'Help',content:<><OfficialHelp prominent={!!data&&!data.shelters.length}/><p className="shelter-limits"><Popup label="Availability and navigation limitations" title="Availability and navigation limitations">{limits}</Popup></p></>},
+      !wide&&{id:'help',label:'Help',content:<><OfficialHelp prominent={!!data&&!data.shelters.length}/><div className="shelter-limits"><Popup label="Availability and navigation limitations" title="Availability and navigation limitations">{limits}</Popup></div></>},
     ]}/>
     {mapTarget&&enabled&&createPortal(map,mapTarget)}
   </section>
