@@ -8,6 +8,8 @@ import LocationDirectorySelector from './LocationDirectorySelector.jsx'
 import Popup from './Popup.jsx'
 import { preciseLocation, locationQuality, QUICK_ACCURACY_M } from './preciseLocation.js'
 import { DEFAULT_POINT } from './defaultPoint.js'
+import { inKarnatakaBbox } from './karnatakaBbox.js'
+import { STRINGS } from './strings.js'
 
 export { DEFAULT_POINT }
 
@@ -17,6 +19,7 @@ export function WeatherPointMap({ point, onSelect, navigationBounds, historical 
   const marker = useRef(null)
   const select = useRef(onSelect)
   const [tileError, setTileError] = useState(false)
+  const [outsideNotice, setOutsideNotice] = useState('')
   select.current = onSelect
 
   useEffect(() => {
@@ -26,6 +29,11 @@ export function WeatherPointMap({ point, onSelect, navigationBounds, historical 
     view.on('click', event => {
       const { lat, lng } = event.latlng
       const longitude = lng < -180 || lng > 180 ? ((lng + 180) % 360 + 360) % 360 - 180 : lng
+      if (!inKarnatakaBbox(lat, longitude)) {
+        setOutsideNotice(STRINGS.outside.mapClick)
+        return
+      }
+      setOutsideNotice('')
       select.current({ name: 'Selected map point', kind: 'map', latitude: lat, longitude })
     })
     return () => { view.remove(); map.current = null; marker.current = null }
@@ -62,6 +70,7 @@ export function WeatherPointMap({ point, onSelect, navigationBounds, historical 
     </div>
     <p className="muted">Click the map to select a point for weather. The marker identifies a point; no flood-risk zones or district identities are assigned.</p>
     {tileError && <p className="notice">{BASEMAP_NOTICE}</p>}
+    {outsideNotice && <p role="status" className="notice">{outsideNotice}</p>}
   </>
 }
 

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { classifyCoverageAsync } from './homeGeographyCore.js'
+import { inKarnatakaBbox } from './karnatakaBbox.js'
+import { KARNATAKA_DISTRICTS } from './karnatakaDistricts.js'
 import { preciseLocation, LOCATE_WAIT_MS, QUICK_ACCURACY_M } from './preciseLocation.js'
 export const GPS_TIMEOUT_MS = 10000
 // Phones answer first with a coarse Wi-Fi/mobile fix and refine it with satellites; keep improving for up to
@@ -23,6 +25,23 @@ async function clientName(gps, job) {
   if (!gps && (!['ipGeolocation','ip geolocation'].includes(body.lookupSource) || !Number.isFinite(body.latitude) || Math.abs(body.latitude)>90 || !Number.isFinite(body.longitude) || Math.abs(body.longitude)>180)) throw Error('Invalid network estimate')
   return { ...(gps || { latitude: body.latitude, longitude: body.longitude, kind: 'network', accuracy_m: null }), name: name.trim(), name_source: CLIENT_SOURCE, name_accuracy: 'approximate_provider_label', administrative_identity_status: 'unverified', country_code: body.countryCode }
 }
+// Demoted IP helper: may ONLY suggest a district option in the chooser if BigDataCloud's
+// IP coordinate falls inside Karnataka's bounding box; never populates weather, risk or warnings.
+export async function preselectDistrictFromIp(signal) {
+  try {
+    const response = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en', { signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
+    if (!response.ok) return null
+    const body = await response.json()
+    if (!['ipGeolocation', 'ip geolocation'].includes(body.lookupSource) || !inKarnatakaBbox(body.latitude, body.longitude)) return null
+    const candidate = `${body.city || ''} ${body.locality || ''}`.trim().toLowerCase()
+    if (!candidate) return null
+    const hit = KARNATAKA_DISTRICTS.find(d => candidate.includes(d.name.toLowerCase()))
+    return hit?.id || null
+  } catch {
+    return null
+  }
+}
+
 export default function useHomeGeolocation(active, manualRevision, hasSelection, onSelect, onFallback = null) {
   const pending = useRef(null), live = useRef(active), select = useRef(onSelect), fallback = useRef(onFallback)
   live.current = active; select.current = onSelect; fallback.current = onFallback
@@ -68,11 +87,17 @@ export default function useHomeGeolocation(active, manualRevision, hasSelection,
         return
       }
       const gpsBase = { name: 'GPS-selected point', latitude: c.latitude, longitude: c.longitude, accuracy_m: accuracy, gps_timestamp: result.timestamp, kind: 'gps' }
-      const coverage = await classifyCoverageAsync(gpsBase)
+      const insideBbox = inKarnatakaBbox(c.latitude, c.longitude)
+      const coverage = insideBbox ? await classifyCoverageAsync(gpsBase) : 'outside'
       if (job.browserDone || pending.current !== job || !live.current || job.revision !== manualRevision.current) return
+      if (!insideBbox || coverage === 'outside') {
+        finish('Your location is outside Karnataka. Choose a Karnataka district to see official warnings and shelters.', 'outside')
+        fallback.current?.()
+        return
+      }
       const gps = { ...gpsBase, coverage }
       clearTimeout(job.timer)
-      const message = coverage === 'outside' ? 'Your location is outside Karnataka. Point weather only; map coverage is limited.' : coverage === 'uncertain' || coverage === 'unknown' ? 'Karnataka border coverage is uncertain; district unverified.' : 'Using your browser weather point; district unverified.'
+      const message = coverage === 'uncertain' || coverage === 'unknown' ? 'Karnataka border coverage is uncertain; district unverified.' : 'Using your browser weather point; district unverified.'
       setState({ status: coverage, message: message + ` Browser-reported accuracy: ±${Math.round(accuracy)} m${accuracy > 100 ? '; approximate point weather' : ''}.`, gps })
       select.current(gps)
       job.timer = setTimeout(() => { job.controller.abort(); finish('Your GPS point is accepted. Place naming timed out; select your town to show a reviewed name.', coverage) }, GPS_TIMEOUT_MS)

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { inKarnatakaBbox } from './karnatakaBbox.js'
 
 export const LEVEL_COLORS = { low: '#2e7d32', moderate: '#f2a900', high: '#e65100', severe: '#b71c1c', unavailable: '#8a8f98' }
 export const LEVEL_NAMES = { low: 'Low', moderate: 'Moderate', high: 'High', severe: 'Severe', unavailable: 'Unavailable' }
@@ -44,7 +45,7 @@ export function useRiverForecast(active) {
 }
 
 export function useRiskPoint(point) {
-  const ok = point && Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
+  const ok = point && point.kind !== 'network' && inKarnatakaBbox(point.latitude, point.longitude)
   const url = ok ? '/api/risk?' + new URLSearchParams({ latitude: point.latitude.toFixed(5), longitude: point.longitude.toFixed(5) }) : null
   return validated(useJson(url, 30 * 60 * 1000), validPointRisk)
 }
@@ -59,7 +60,7 @@ export const validRiskArea = d => !!d && d.experimental === true && d.official_w
 
 // Nearby screen around the chosen place. A network estimate is too uncertain to rank spots "around you".
 export function useRiskArea(point) {
-  const ok = point && point.kind !== 'network' && Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
+  const ok = point && point.kind !== 'network' && inKarnatakaBbox(point.latitude, point.longitude)
   const url = ok ? '/api/risk/area?' + new URLSearchParams({ latitude: point.latitude.toFixed(5), longitude: point.longitude.toFixed(5) }) : null
   return validated(useJson(url, 30 * 60 * 1000), validRiskArea)
 }
@@ -78,7 +79,7 @@ export const validOfficial = d => !!d && d.official === true && d.imd && d.sache
 export function useOfficialWarnings(point, districtId = null, active = true) {
   const effectiveActive = typeof districtId === 'boolean' ? districtId : active
   const effectiveDistrictId = typeof districtId === 'string' && districtId ? districtId : null
-  const ok = point && Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
+  const ok = point && point.kind !== 'network' && inKarnatakaBbox(point.latitude, point.longitude)
   const query = ok
     ? '?' + new URLSearchParams({ latitude: point.latitude.toFixed(5), longitude: point.longitude.toFixed(5) })
     : effectiveDistrictId

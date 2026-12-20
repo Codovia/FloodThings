@@ -435,7 +435,7 @@ class OfficialService:
     async def warnings(self, latitude=None, longitude=None, district_id=None):
         point = latitude is not None and longitude is not None
         if point and not inside(self.geometry, latitude, longitude):
-            raise HTTPException(422, 'Point is outside Karnataka')
+            raise HTTPException(422, 'Choose your district to see official warnings.')
         imd_key = None
         if not point and district_id is not None:
             imd_key = NIC_TO_IMD.get(district_id)

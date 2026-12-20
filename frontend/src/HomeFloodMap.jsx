@@ -4,6 +4,8 @@ import 'leaflet/dist/leaflet.css'
 import { addBasemap, BASEMAP_NOTICE } from './mapBasemap.js'
 import useMapResize from './useMapResize.js'
 import { boundary, KARNATAKA_CENTER } from './homeGeography.js'
+import { inKarnatakaBbox } from './karnatakaBbox.js'
+import { STRINGS } from './strings.js'
 import { PageLink } from './AppNavigation.jsx'
 import { LEVEL_COLORS, LEVEL_NAMES } from './useRisk.js'
 import { spotLabel, spotInputs, KindToggle } from './RiskAreaDashboard.jsx'
@@ -44,6 +46,10 @@ export default function HomeFloodMap({ fitViewport, point, navigate, onReportHer
     view.attributionControl.addAttribution('<a href="https://www.geoboundaries.org/">geoBoundaries</a> / DataMeet / Election Commission of India · <a href="https://creativecommons.org/licenses/by/2.5/in/">CC BY 2.5 IN</a> · Warnings: <a href="https://mausam.imd.gov.in/">IMD</a>')
     view.on('click', event => {
       const { lat, lng } = event.latlng
+      if (!inKarnatakaBbox(lat, lng)) {
+        L.popup().setLatLng(event.latlng).setContent(choosePopup([['p', STRINGS.outside.mapClick]], 'Close', () => view.closePopup())).openOn(view)
+        return
+      }
       L.popup().setLatLng(event.latlng).setContent(choosePopup([['p', 'Check the experimental flood and drainage risk for this spot and the area around it.']], 'Check risk here', () => { view.closePopup(); actions.current.onChoose({ name: 'Selected map point', kind: 'map', latitude: lat, longitude: lng }) })).openOn(view)
     })
     return () => { view.remove(); map.current = null }

@@ -101,3 +101,25 @@ def test_point_unavailable_keeps_requested_identity_and_no_fake_weather(failure)
     assert body['location']['latitude'] == 13.34 and body['location']['longitude'] == 74.74
     assert body['status'] == 'unavailable' and body['current'] is None and body['forecast'] == []
     assert body['prediction_status'] == 'not_available' and body['retrieved_at'] is None
+
+
+def test_weather_rejects_outside_karnataka_with_structured_outside_coverage():
+    from app.location_weather import OutsideCoverageError
+    called = []
+    def handler(request):
+        called.append(str(request.url))
+        raise AssertionError('Outside-Karnataka coordinate must never call Open-Meteo')
+    for query in ('?lat=37.3&lon=-121.9', '?latitude=37.3&longitude=-121.9', '?lat=28.61&lon=77.21'):
+        res = request_api(query, handler)
+        assert res.status_code == 400
+        body = res.json()
+        assert body['status'] == 'outside_coverage'
+        assert body['error'] == 'outside_coverage'
+        assert body['next_action'] == 'choose_district'
+        assert body['forecast'] == [] and body['current'] is None
+    assert called == []
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            await fetch_point_weather(client, 37.3, -121.9)
+    with pytest.raises(OutsideCoverageError):
+        asyncio.run(run())

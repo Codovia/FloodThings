@@ -7,6 +7,7 @@ import { usePlaceLookup } from './AddressLine.jsx'
 import { useWide } from './ScreenTabs.jsx'
 import useFitGuard from './useFitGuard.js'
 import useHomeGeolocation, {MAX_WEATHER_ACCURACY_M} from './useHomeGeolocation.js'
+import { inKarnatakaBbox } from './karnatakaBbox.js'
 import { readStoredDistrict, writeStoredDistrict } from './districtStorage.js'
 import { STRINGS } from './strings.js'
 
@@ -53,7 +54,7 @@ export default function App() {
  const homePoint=homeGpsUnusable?null:selectedPoint
  const session=useWeatherSession(selectedPoint,path==='/'&&!!homePoint)
  const manualRevision=useRef(0)
- const homeLocation=useHomeGeolocation(path==='/',manualRevision,!!selectedPoint||!!districtId,next=>setSelectedPoint(next))
+ const homeLocation=useHomeGeolocation(path==='/',manualRevision,!!selectedPoint||!!districtId,next=>{if(!next||next.kind==='network'||!inKarnatakaBbox(next.latitude,next.longitude)){setSelectedPoint(null);return}setSelectedPoint(next)},()=>setSelectedPoint(null))
  const point=selectedPoint || DEFAULT_POINT
  // A located or tapped point is shown by its place name and PIN code on every page; weather still uses selectedPoint.
  const place=usePlaceLookup(selectedPoint)
@@ -64,7 +65,7 @@ export default function App() {
  const info=pageInfo[path]
  function chooseDistrict(next){manualRevision.current++;homeLocation.cancel();const id=next?.id||'';writeStoredDistrict(id);setDistrictId(id);setDistrict(next||null);setEvidenceFeature(null);if(!id)setSelectedPoint(null)}
  function filterDistrict(id,record){manualRevision.current++;homeLocation.cancel();writeStoredDistrict(id||'');setDistrictId(id);setDistrict(record||null);setEvidenceFeature(null)}
- function choosePoint(next){manualRevision.current++;homeLocation.cancel();if(next.district_id){writeStoredDistrict(next.district_id);setDistrictId(next.district_id);if(next.district_name)setDistrict({id:next.district_id,name:next.district_name})}if(next.latitude===point.latitude&&next.longitude===point.longitude&&weatherPage)session.refresh(next);setSelectedPoint({...next})}
+ function choosePoint(next){manualRevision.current++;homeLocation.cancel();if(!next||next.kind==='network'||!inKarnatakaBbox(next.latitude,next.longitude)){setSelectedPoint(null);return}if(next.district_id){writeStoredDistrict(next.district_id);setDistrictId(next.district_id);if(next.district_name)setDistrict({id:next.district_id,name:next.district_name})}if(next.latitude===point.latitude&&next.longitude===point.longitude&&weatherPage)session.refresh(next);setSelectedPoint({...next})}
  return <>
   <AppHeader path={path} navigate={navigate} mode={deploymentMode} />
   <main id="page-content" className={'app-content page-'+(path==='/'?'home':path.slice(1))}>

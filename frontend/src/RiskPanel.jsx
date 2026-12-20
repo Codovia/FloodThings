@@ -45,7 +45,7 @@ export function RiskWhy({ risk, point }) {
   const { data, loading, error } = risk
   if (!point) return <p>Select a location to assess flood and drainage risk.</p>
   if (loading && !data) return <p role="status">Checking rainfall, river, terrain and reports…</p>
-  if (error || !data) return <p role="status">Risk unavailable{error ? `: ${error}` : ''}. No substitute level is shown.</p>
+  if (error || !data) return <p role="status">Risk unavailable{error ? `: ${error}` : ''}. No substitute level is shown. <button type="button" className="link-button" onClick={risk.refresh}>Try again</button></p>
   return <div className="risk-why-body">
     <ScreenTabs mode="always" label="Risk type" tabs={[
       { id: 'flood', label: 'Flood', content: <FactorTable title="Flood risk" result={data.flood} /> },

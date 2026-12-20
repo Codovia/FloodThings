@@ -472,7 +472,7 @@ class RiskService:
 
         River flow is excluded here (one GloFAS history per cell is too costly); it is in the point assessment."""
         if not inside(self.geometry, latitude, longitude):
-            raise HTTPException(422, 'Point is outside Karnataka')
+            raise HTTPException(422, 'Choose a place inside Karnataka to check local 24-hour risk.')
         centre, cells = area_points(self.geometry, latitude, longitude)
         async with self.area_locks.setdefault(centre, asyncio.Lock()):
             cached = self.area_cache.get(centre)
@@ -565,7 +565,7 @@ class RiskService:
 
     async def point(self, latitude, longitude):
         if not inside(self.geometry, latitude, longitude):
-            raise HTTPException(422, 'Point is outside Karnataka')
+            raise HTTPException(422, 'Choose a place inside Karnataka to check local 24-hour risk.')
         key = (round(latitude, 2), round(longitude, 2))
         async with self.point_locks.setdefault(key, asyncio.Lock()):
             cached = self.point_cache.get(key)

@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
 
 from .weather import OpenMeteoAdapter, WeatherUnavailable, unavailable
-from .location_weather import fetch_point_weather, selected_location
+from .location_weather import OutsideCoverageError, fetch_point_weather, in_karnataka_bbox, outside_coverage_payload, selected_location
 from .historical import router as historical_router
 from .drainage import router as drainage_router
 from .flood_map import router as flood_map_router
@@ -154,18 +154,28 @@ def ready():
 async def weather(
     latitude: float | None = Query(None, ge=-90, le=90, allow_inf_nan=False),
     longitude: float | None = Query(None, ge=-180, le=180, allow_inf_nan=False),
+    lat: float | None = Query(None, ge=-90, le=90, allow_inf_nan=False),
+    lon: float | None = Query(None, ge=-180, le=180, allow_inf_nan=False),
     adapter: OpenMeteoAdapter = Depends(get_weather),
 ):
-    if (latitude is None) != (longitude is None):
-        raise HTTPException(status_code=422, detail="Supply both latitude and longitude.")
+    if (latitude is not None and lat is not None and latitude != lat) or (longitude is not None and lon is not None and longitude != lon):
+        raise HTTPException(422, detail="Conflicting latitude/longitude parameters.")
+    eff_lat = latitude if latitude is not None else lat
+    eff_lon = longitude if longitude is not None else lon
+    if (eff_lat is None) != (eff_lon is None):
+        raise HTTPException(422, detail="Supply both latitude and longitude.")
+    if eff_lat is not None and not in_karnataka_bbox(eff_lat, eff_lon):
+        return JSONResponse(status_code=400, content=outside_coverage_payload(eff_lat, eff_lon), headers={"Cache-Control": "no-store"})
     try:
-        if latitude is None:
+        if eff_lat is None:
             return await adapter.fetch()
-        return await fetch_point_weather(adapter.client, latitude, longitude)
+        return await fetch_point_weather(adapter.client, eff_lat, eff_lon)
+    except OutsideCoverageError:
+        return JSONResponse(status_code=400, content=outside_coverage_payload(eff_lat, eff_lon), headers={"Cache-Control": "no-store"})
     except WeatherUnavailable as exc:
         body = unavailable(str(exc), exc)
-        if latitude is not None:
-            body.update(location=selected_location(latitude, longitude), prediction_status="not_available")
+        if eff_lat is not None:
+            body.update(location=selected_location(eff_lat, eff_lon), prediction_status="not_available")
         headers = {"Retry-After": str(int(exc.retry_after_seconds + 1))} if exc.retry_after_seconds is not None else None
         return JSONResponse(status_code=503, content=body, headers=headers)
 

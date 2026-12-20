@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_POINT } from './defaultPoint.js'
+import { inKarnatakaBbox } from './karnatakaBbox.js'
 
 export const FRESHNESS_MS = 6 * 60 * 60 * 1000
 export const RETRY_DELAYS_MS = [30 * 60 * 1000, 60 * 60 * 1000]
@@ -38,6 +39,7 @@ export function freshnessOf(data, loading, error, now) {
 
 export default function useWeatherSession(selectedPoint, enabled = true) {
   const point = selectedPoint || DEFAULT_POINT
+  const validPoint = point && point.kind !== 'network' && inKarnatakaBbox(point.latitude, point.longitude)
   const key = keyOf(point)
   const session = useRef(null)
   const cached = useRef(null)
@@ -45,7 +47,7 @@ export default function useWeatherSession(selectedPoint, enabled = true) {
   const refresh = useRef(() => {})
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || !validPoint) return
     // One session per exact coordinate pair. Render-only changes to a location
     // name cannot schedule another request. A new location discards old data.
     const previous = cached.current?.key === key ? cached.current : null
