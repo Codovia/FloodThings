@@ -1,0 +1,87 @@
+{
+  "dataset_id": "karnataka_osm_emergency_facilities_v1",
+  "retrieved_at": "2026-12-20T08:35:18.653533+00:00",
+  "source": "OpenStreetMap contributors via Overpass API",
+  "licence": "ODbL 1.0",
+  "attribution": "© OpenStreetMap contributors (ODbL 1.0)",
+  "unverified": true,
+  "endpoints_used": {
+    "police": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "fire_station": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "health_centre": "https://lz4.overpass-api.de/api/interpreter",
+    "district_control_room": "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+  },
+  "osm_base_timestamps": {
+    "police": "2026-12-20T08:33:59Z",
+    "fire_station": "2026-12-20T08:33:59Z",
+    "health_centre": "2026-12-20T08:36:04Z",
+    "district_control_room": "2026-12-20T08:36:04Z"
+  },
+  "queries": {
+    "police": "[out:json][timeout:60];nwr[\"amenity\"=\"police\"](11.31,74.05,18.45,78.59);out center tags;",
+    "fire_station": "[out:json][timeout:60];nwr[\"amenity\"=\"fire_station\"](11.31,74.05,18.45,78.59);out center tags;",
+    "health_centre": "[out:json][timeout:90];(nwr[\"amenity\"=\"clinic\"](11.31,74.05,18.45,78.59);nwr[\"healthcare\"=\"centre\"](11.31,74.05,18.45,78.59);nwr[\"amenity\"=\"hospital\"][\"operator:type\"~\"^(government|public)$\",i](11.31,74.05,18.45,78.59););out center tags;",
+    "district_control_room": "[out:json][timeout:90];(nwr[\"emergency\"=\"disaster_response\"](11.31,74.05,18.45,78.59);nwr[\"office\"=\"government\"](11.31,74.05,18.45,78.59););out center tags;"
+  },
+  "raw_element_counts": {
+    "police": 791,
+    "fire_station": 125,
+    "health_centre": 6723,
+    "district_control_room": 3022
+  },
+  "kept_total": 1894,
+  "by_category": {
+    "district_control_room": 6,
+    "fire_station": 63,
+    "health_centre": 1451,
+    "police": 374
+  },
+  "district_count": 31,
+  "missing_districts": [],
+  "by_district": {
+    "nic:bagalkot.nic.in": 23,
+    "nic:ballari.nic.in": 46,
+    "nic:bangalorerural.nic.in": 49,
+    "nic:belagavi.nic.in": 91,
+    "nic:bengaluruurban.nic.in": 247,
+    "nic:bidar.nic.in": 37,
+    "nic:chamrajnagar.nic.in": 37,
+    "nic:chikkaballapur.nic.in": 30,
+    "nic:chikkamagaluru.nic.in": 47,
+    "nic:chitradurga.nic.in": 44,
+    "nic:davanagere.nic.in": 69,
+    "nic:dharwad.nic.in": 30,
+    "nic:dk.nic.in": 57,
+    "nic:gadag.nic.in": 19,
+    "nic:hassan.nic.in": 81,
+    "nic:haveri.nic.in": 37,
+    "nic:kalaburagi.nic.in": 49,
+    "nic:kodagu.nic.in": 22,
+    "nic:kolar.nic.in": 34,
+    "nic:koppal.nic.in": 28,
+    "nic:mandya.nic.in": 72,
+    "nic:mysore.nic.in": 178,
+    "nic:raichur.nic.in": 29,
+    "nic:ramanagara.nic.in": 26,
+    "nic:shimoga.nic.in": 54,
+    "nic:tumkur.nic.in": 73,
+    "nic:udupi.nic.in": 58,
+    "nic:uttarakannada.nic.in": 41,
+    "nic:vijayanagara.nic.in": 17,
+    "nic:vijayapura.nic.in": 31,
+    "nic:yadgir.nic.in": 238
+  },
+  "district_boundary_source": "data/reference/karnataka_districts_adm2_v1/districts.geojson",
+  "limitations": [
+    "OpenStreetMap completeness varies heavily by district; absence of a facility does not mean none exists.",
+    "All entries are unverified civic facilities, NOT designated or open flood shelters.",
+    "Pre-2020 ADM2 Ballary polygon is split between Ballari and Vijayanagara by name/addr tags or longitude 76.62 E."
+  ],
+  "files": [
+    {
+      "path": "facilities.json",
+      "bytes": 744593,
+      "sha256": "d626597c6834c6000251441f064088417e223708932e4bb301b46c49f25b87ea"
+    }
+  ]
+}

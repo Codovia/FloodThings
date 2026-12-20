@@ -17,6 +17,13 @@
 .official-help ul{list-style:none;padding:0;margin:0;display:grid;gap:4px}
 .official-help a{font-weight:800;font-size:1.1rem;margin-right:6px}
 .official-help p{margin:6px 0 0;font-size:.8125rem}
+.osm-fallback{margin:12px 0;padding:10px 12px;border:1px solid #d7dfdd;border-left:5px solid #8a6d1d;border-radius:8px;background:#fffcf2}
+.osm-fallback h3{margin:0 0 6px;font-size:1rem}
+.osm-fallback-list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
+.osm-fallback-list li{border-top:1px solid #e6dfc3;padding-top:8px;display:grid;gap:2px}
+.osm-fallback-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.osm-fallback-badge{font-size:.75rem;font-weight:700;padding:1px 8px;border-radius:999px;background:#f7e9be;color:#5c4500}
+.osm-fallback-meta{font-size:.875rem;color:#4c5f5b}
 .alert-steps{margin:12px 0 0;padding-left:1.4em;display:grid;gap:4px}
 .alert-official{margin-top:16px}.alert-official ul{padding-left:1.2em;display:grid;gap:4px}
 

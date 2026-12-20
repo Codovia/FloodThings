@@ -38,4 +38,11 @@ export const STRINGS = {
     page: 'Experimental student project — not an official warning. Follow IMD, KSNDMC and district advice.',
     privacyLink: 'Privacy & terms',
   },
+  shelters: {
+    osmHeading: 'Nearby emergency facilities (OSM-derived, unverified)',
+    osmNote: 'Listed from OpenStreetMap (ODbL 1.0) because no verified open shelters are currently listed. These are NOT verified flood shelters — confirm access and status with local authorities before travel.',
+    osmUnavailable: 'Nearby OSM emergency facilities could not be loaded. Call 112, 080-1070, or 1077.',
+    osmDirections: 'Map directions (unverified)',
+    osmUnverifiedBadge: 'OSM · unverified',
+  },
 }

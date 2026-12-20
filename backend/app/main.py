@@ -15,6 +15,7 @@ from .historical import router as historical_router
 from .drainage import router as drainage_router
 from .flood_map import router as flood_map_router
 from .locations import router as locations_router
+from .osm_facilities import router as osm_facilities_router
 from .shelters import router as shelters_router, dispose_shelter_engine
 from .notifications import router as notifications_router
 from .reports import router as reports_router
@@ -60,6 +61,7 @@ app.include_router(historical_router)
 app.include_router(drainage_router)
 app.include_router(flood_map_router)
 app.include_router(locations_router)
+app.include_router(osm_facilities_router)
 app.include_router(shelters_router)
 app.include_router(notifications_router)
 app.include_router(reports_router)

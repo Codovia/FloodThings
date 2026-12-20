@@ -12,6 +12,7 @@ import ScreenTabs, { useWide, usePaged, Pager } from './ScreenTabs.jsx'
 import Popup from './Popup.jsx'
 import { preciseLocation } from './preciseLocation.js'
 import RouteSteps from './RouteSteps.jsx'
+import { STRINGS } from './strings.js'
 const PER_PAGE=1  // one shelter card per screen (one-screen rule)
 const ago=value=>{const m=Math.max(0,Math.round((Date.now()-Date.parse(value))/60000));return m<1?'just now':m<60?`${m} min ago`:`${Math.round(m/60)} h ago`}
 const clock=value=>new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}).format(new Date(value))+' IST'
@@ -52,6 +53,32 @@ export default function PublicShelters({point=null,active,overview=false,mapTarg
   useEffect(()=>{if(!navigation)return;const timer=setTimeout(()=>setNavigation(null),5000);return()=>clearTimeout(timer)},[navigation])
   const current=useShelterDirectory(point,enabled,districtId),source=current.data
   const data=source?{...source,shelters:source.shelters.filter(s=>!districtId||s.district_id===districtId)}:null
+  const [osmFallback,setOsmFallback]=useState({status:'idle',facilities:[]})
+  const emptyShelters=!!enabled&&!!data&&!data.shelters.length
+  const osmQuery=point?new URLSearchParams({latitude:String(point.latitude),longitude:String(point.longitude)}).toString():districtId?new URLSearchParams({district_id:districtId}).toString():''
+  useEffect(()=>{
+    if(!emptyShelters){setOsmFallback({status:'idle',facilities:[]});return}
+    if(!osmQuery){setOsmFallback({status:'available',facilities:[]});return}
+    const controller=new AbortController()
+    let live=true
+    setOsmFallback({status:'loading',facilities:[]})
+    fetch(`/api/shelters/osm-fallback?${osmQuery}`,{signal:controller.signal})
+      .then(async res=>{
+        if(!res.ok)throw new Error('unavailable')
+        const body=await res.json()
+        if(!live)return
+        if(body?.status==='available'&&body.unverified===true&&Array.isArray(body.facilities)){
+          setOsmFallback({status:'available',facilities:body.facilities})
+        }else{
+          setOsmFallback({status:'available',facilities:[]})
+        }
+      })
+      .catch(err=>{
+        if(!live||err?.name==='AbortError')return
+        setOsmFallback({status:'unavailable',facilities:[]})
+      })
+    return()=>{live=false;controller.abort()}
+  },[emptyShelters,osmQuery])
   // Nearest first; shelters without a distance keep their directory order at the end.
   const ordered=data?data.shelters.map((s,i)=>[s,i]).sort(([a,i],[b,j])=>(a.straight_line_km??Infinity)-(b.straight_line_km??Infinity)||i-j).map(([s])=>s):[]
   const focus=ordered.find(s=>s.id===selected)||null
@@ -213,7 +240,18 @@ export default function PublicShelters({point=null,active,overview=false,mapTarg
     </div>
     {/* Laptop: list here, map in the right-hand panel. Phone: Shelters | Map | Help tabs. */}
     <ScreenTabs className="shelter-tabs" label="Shelter sections" active={tab} onActive={setTab} tabs={[
-      {id:'list',label:'Shelters',content:<>{listView}{wide&&<OfficialHelp prominent={!!data&&!data.shelters.length}/>}{wide&&!(data?.shelters.length>0)&&<div className="shelter-limits"><Popup label="Limitations" title="Availability and navigation limitations">{limits}</Popup></div>}</>},
+      {id:'list',label:'Shelters',content:<>{listView}{emptyShelters&&<><OfficialHelp prominent/><section className="osm-fallback" aria-labelledby="osm-fallback-title">
+        <h3 id="osm-fallback-title">{STRINGS.shelters.osmHeading}</h3>
+        <p className="muted">{STRINGS.shelters.osmNote}</p>
+        {osmFallback.status==='loading'&&<p role="status">Loading nearby OSM emergency facilities…</p>}
+        {osmFallback.status==='unavailable'&&<p role="status">{STRINGS.shelters.osmUnavailable}</p>}
+        {osmFallback.status==='available'&&osmFallback.facilities.length>0&&<ul className="osm-fallback-list" aria-label="Unverified OSM emergency facilities">{osmFallback.facilities.map(f=><li key={f.id}>
+          <div className="osm-fallback-head"><strong>{f.name}</strong><span className="osm-fallback-badge">{STRINGS.shelters.osmUnverifiedBadge}</span></div>
+          <span className="osm-fallback-meta">{f.category_label}{f.district_name?` · ${f.district_name}`:''}{Number.isFinite(f.straight_line_km)?` · ${f.straight_line_km.toFixed(1)} km straight-line`:''}{f.phone?` · ${f.phone}`:''}</span>
+          {f.address&&<span className="osm-fallback-meta">{f.address}</span>}
+          {f.directions_url&&<a href={f.directions_url} target="_blank" rel="noopener noreferrer">{STRINGS.shelters.osmDirections}</a>}
+        </li>)}</ul>}
+      </section></>}{!emptyShelters&&wide&&<OfficialHelp/>}{wide&&!(data?.shelters.length>0)&&<div className="shelter-limits"><Popup label="Limitations" title="Availability and navigation limitations">{limits}</Popup></div>}</>},
       !mapTarget&&{id:'map',label:'Map',content:enabled?<div className="shelter-inline-map">{mapView}</div>:null},
       !wide&&{id:'help',label:'Help',content:<><OfficialHelp prominent={!!data&&!data.shelters.length}/><div className="shelter-limits"><Popup label="Availability and navigation limitations" title="Availability and navigation limitations">{limits}</Popup></div></>},
     ]}/>

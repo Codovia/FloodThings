@@ -15,7 +15,7 @@ it('one-minute revalidation removes a destination closed by an administrator',as
  vi.useFakeTimers();fetch.mockImplementationOnce(()=>reply(list([shelter()]))).mockImplementation(()=>reply(list([])))
  render(<PublicShelters point={point} active/>);await act(async()=>{});expect(screen.getByText('DEMONSTRATION ONLY fixture')).toBeTruthy()
  await act(async()=>{await vi.advanceTimersByTimeAsync(59999)});expect(fetch).toHaveBeenCalledTimes(1)
- await act(async()=>{await vi.advanceTimersByTimeAsync(1)});expect(fetch).toHaveBeenCalledTimes(2);expect(screen.queryByText('DEMONSTRATION ONLY fixture')).toBeNull()
+ await act(async()=>{await vi.advanceTimersByTimeAsync(1)});expect(fetch.mock.calls.filter(([u])=>!String(u).includes('/osm-fallback'))).toHaveLength(2);expect(screen.queryByText('DEMONSTRATION ONLY fixture')).toBeNull()
 })
 it('tab reactivation revalidates fresh data and an unavailable response removes directions',async()=>{
  render(<PublicShelters point={point} active/>);await screen.findByText('DEMONSTRATION ONLY fixture')
@@ -107,6 +107,6 @@ it('split directory and map share one fresh response and district filtering cann
  expect(map.mock.calls.at(-1)[0].points).toHaveLength(1)
  rerender(<PublicShelters point={point} active mapTarget={target} districtId="nic:dk.nic.in"/>)
  expect(screen.queryByText('DEMONSTRATION ONLY fixture')).toBeNull()
- expect(map.mock.calls.at(-1)[0].points).toHaveLength(0);expect(fetch).toHaveBeenCalledTimes(1)
+ expect(map.mock.calls.at(-1)[0].points).toHaveLength(0);expect(fetch.mock.calls.filter(([u])=>!String(u).includes('/osm-fallback'))).toHaveLength(1)
  unmount();target.remove()
 })
