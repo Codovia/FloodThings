@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { DEFAULT_POINT } from './WeatherLocationSelector.jsx'
+import { DEFAULT_POINT } from './defaultPoint.js'
 
 export const FRESHNESS_MS = 6 * 60 * 60 * 1000
 export const RETRY_DELAYS_MS = [30 * 60 * 1000, 60 * 60 * 1000]

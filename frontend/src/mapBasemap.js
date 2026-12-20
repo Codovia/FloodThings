@@ -1,4 +1,5 @@
 // Only ordinary viewport tiles: no proxy, identity spoofing, prefetch or retries.
+import './leafletHiddenMaps.js'
 export const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 export const OSM_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 export const BASEMAP_NOTICE = 'Background tiles are unavailable. Geographic overlays and coordinate selection remain usable; a missing background does not establish flood absence.'

@@ -1,8 +1,10 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { loadBoundary } from './homeGeographyCore.js'
 import useHomeGeolocation, { GPS_TIMEOUT_MS, REFINE_MS } from './useHomeGeolocation.js'
 // `get` is the browser's watchPosition: Home refines the fix for a bounded time (preciseLocation.js).
 let get, clear, success, failure, revision, selected
+beforeAll(async () => { await loadBoundary() })
 beforeEach(() => {
   sessionStorage.clear(); vi.useFakeTimers(); vi.stubGlobal('isSecureContext', true)
   vi.stubGlobal('fetch',vi.fn(async url=>({ok:true,json:async()=>url==='/api/location/provider'?{provider:'MapTiler'}:{status:'disabled'}})))
@@ -13,8 +15,9 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); delete navigator.geolocation })
 // ±15 m is good enough to stop refining at once; coarser fixes wait for the improvement window.
 const position = (latitude=13.34, longitude=74.74, accuracy=15) => ({ coords: { latitude, longitude, accuracy }, timestamp: Date.now() })
-const fix = async p => act(async () => success(p))
-const settle = async p => act(async () => { success(p); await vi.advanceTimersByTimeAsync(REFINE_MS) })
+const flushMicrotasks = async () => { for (let i = 0; i < 6; i++) await Promise.resolve() }
+const fix = async p => act(async () => { success(p); await flushMicrotasks() })
+const settle = async p => act(async () => { success(p); await vi.advanceTimersByTimeAsync(REFINE_MS); await flushMicrotasks() })
 const mount = () => renderHook(({ active=true, hasSelection=false }={}) => useHomeGeolocation(active, revision, hasSelection, selected), { initialProps: { active:true } })
 it('automatically makes one bounded request and retains the actual point and accuracy', async () => {
   const h = mount(); expect(get).toHaveBeenCalledTimes(1)
@@ -31,7 +34,7 @@ it('refines a coarse first fix, shows progress, and uses the most accurate one',
   expect(h.result.current.message).toContain('±850 m so far'); expect(selected).not.toHaveBeenCalled()
   await fix(position(13.341, 74.741, 60)); expect(h.result.current.progress).toBe(60)
   await fix(position(13.2, 74.6, 400)); expect(h.result.current.progress).toBe(60) // a worse later fix is not used
-  await act(async () => vi.advanceTimersByTimeAsync(REFINE_MS))
+  await act(async () => { await vi.advanceTimersByTimeAsync(REFINE_MS); for (let i = 0; i < 6; i++) await Promise.resolve() })
   expect(selected).toHaveBeenCalledTimes(1); expect(selected.mock.calls[0][0]).toMatchObject({ latitude:13.341, longitude:74.741, accuracy_m:60 })
   expect(clear).toHaveBeenCalledWith(1)
 })
@@ -41,7 +44,7 @@ it('the first fix replaces the ten-second no-answer timeout with the improvement
   await fix(position(13.3, 74.7, 300))
   await act(async () => vi.advanceTimersByTimeAsync(2000)) // past the original timeout: still refining, no fallback
   expect(h.result.current.status).toBe('requesting'); expect(fetch).not.toHaveBeenCalled()
-  await act(async () => vi.advanceTimersByTimeAsync(REFINE_MS))
+  await act(async () => { await vi.advanceTimersByTimeAsync(REFINE_MS); for (let i = 0; i < 6; i++) await Promise.resolve() })
   expect(selected.mock.calls[0][0].accuracy_m).toBe(300)
 })
 it.each([[1,'denied'],[2,'unavailable'],[3,'timeout']])('preserves fallback on browser error %s', async (code, state) => {

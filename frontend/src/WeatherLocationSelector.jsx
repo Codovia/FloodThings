@@ -7,8 +7,9 @@ import './WeatherLocationSelector.css'
 import LocationDirectorySelector from './LocationDirectorySelector.jsx'
 import Popup from './Popup.jsx'
 import { preciseLocation, locationQuality, QUICK_ACCURACY_M } from './preciseLocation.js'
+import { DEFAULT_POINT } from './defaultPoint.js'
 
-export const DEFAULT_POINT = { name: 'Bengaluru, Karnataka', latitude: 12.9767936, longitude: 77.5900820 }
+export { DEFAULT_POINT }
 
 export function WeatherPointMap({ point, onSelect, navigationBounds, historical = null }) {
   const container = useRef(null)

@@ -92,6 +92,8 @@
 .page-home .legend-dot{width:9px;height:9px;border-radius:50%;display:inline-block;border:1.5px solid #fff;box-shadow:0 0 0 1px #8aa}
 .page-home .legend-dot.gps{background:#286ba4}.page-home .legend-dot.locality{background:#087e7c}.page-home .legend-dot.river{background:#6951a3}
 .page-home .home-map-notes{font-size:.78rem;line-height:1.4;flex:none}
+.page-home .home-map-deferred{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:#f4f8f6;border:1px dashed #9fb3ae;border-radius:10px;min-height:220px}
+.page-home .home-map-deferred p{max-width:44ch;margin:0;color:#38504b}
 .page-home .home-map-limitations,.page-home .home-tile-notice{font-size:.78rem;line-height:1.4;margin:0}
 .map-popup-action{margin-top:6px;min-height:32px;padding:4px 10px;font-size:.8125rem}
 

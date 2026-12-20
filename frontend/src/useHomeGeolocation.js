@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { classifyCoverage } from './homeGeography.js'
+import { classifyCoverageAsync } from './homeGeographyCore.js'
 import { preciseLocation, LOCATE_WAIT_MS, QUICK_ACCURACY_M } from './preciseLocation.js'
 export const GPS_TIMEOUT_MS = 10000
 // Phones answer first with a coarse Wi-Fi/mobile fix and refine it with satellites; keep improving for up to
@@ -62,7 +62,7 @@ export default function useHomeGeolocation(active, manualRevision, hasSelection,
       const accuracy = Math.round(p.coords.accuracy)
       setState(s => ({ ...s, status: 'requesting', progress: accuracy, message: `Finding your precise location… ±${accuracy} m so far.` }))
     }
-    preciseLocation({ wait: REFINE_MS, good: QUICK_ACCURACY_M, firstFixWait: GPS_TIMEOUT_MS, signal: job.gps.signal, onProgress: progress }).then(result => {
+    preciseLocation({ wait: REFINE_MS, good: QUICK_ACCURACY_M, firstFixWait: GPS_TIMEOUT_MS, signal: job.gps.signal, onProgress: progress }).then(async result => {
       if (job.browserDone || pending.current !== job || !live.current || job.revision !== manualRevision.current) return
       const c = result?.coords, accuracy = c?.accuracy
       if (!Number.isFinite(c?.latitude) || Math.abs(c.latitude) > 90 || !Number.isFinite(c?.longitude) || Math.abs(c.longitude) > 180 || !Number.isFinite(accuracy) || accuracy < 0 || !Number.isFinite(result.timestamp) || result.timestamp > Date.now() + 1000 || Date.now() - result.timestamp > 60000) { finish('The returned location or its accuracy could not be verified. Search for a place instead.', 'invalid'); return }
@@ -70,9 +70,10 @@ export default function useHomeGeolocation(active, manualRevision, hasSelection,
         networkFallback(`Approximate location — select your town. Browser-reported accuracy: ±${Math.round(accuracy)} m; this browser fix is not used.`, 'coarse')
         return
       }
-      const gps = { name: 'GPS-selected point', latitude: c.latitude, longitude: c.longitude, accuracy_m: accuracy, gps_timestamp: result.timestamp, kind: 'gps' }
-      const coverage = classifyCoverage(gps)
-      if (pending.current !== job || !live.current || job.revision !== manualRevision.current) return
+      const gpsBase = { name: 'GPS-selected point', latitude: c.latitude, longitude: c.longitude, accuracy_m: accuracy, gps_timestamp: result.timestamp, kind: 'gps' }
+      const coverage = await classifyCoverageAsync(gpsBase)
+      if (job.browserDone || pending.current !== job || !live.current || job.revision !== manualRevision.current) return
+      const gps = { ...gpsBase, coverage }
       clearTimeout(job.timer)
       const message = coverage === 'outside' ? 'Your location is outside Karnataka. Point weather only; map coverage is limited.' : coverage === 'uncertain' || coverage === 'unknown' ? 'Karnataka border coverage is uncertain; district unverified.' : 'Using your browser weather point; district unverified.'
       setState({ status: coverage, message: message + ` Browser-reported accuracy: ±${Math.round(accuracy)} m${accuracy > 100 ? '; approximate point weather' : ''}.`, gps })

@@ -9,18 +9,18 @@ vi.mock('./LocationDirectorySelector.jsx',()=>({default:({onChoose,onDistrict})=
 const point={name:'GPS-selected point',latitude:13.4,longitude:74.7,accuracy_m:40,kind:'gps'}
 const props=()=>({point,session:{data:{retrieved_at:new Date().toISOString(),current:{valid_at:new Date().toISOString(),temperature_c:27,precipitation_mm:1,interval_seconds:900},forecast:[]},freshness:'fresh',loading:false,error:null,refresh:vi.fn()},location:{message:'GPS test receipt',status:'inside',request:vi.fn()},choosePoint:vi.fn(),chooseDistrict:vi.fn(),navigate:vi.fn()})
 const unsupported={status:'unsupported',message:'No verified association.'}
-beforeEach(()=>vi.stubGlobal('fetch',vi.fn(async()=>({ok:true,json:async()=>unsupported}))))
+beforeEach(()=>{mapProps.current=null;vi.stubGlobal('fetch',vi.fn(async()=>({ok:true,json:async()=>unsupported})))})
 afterEach(()=>{cleanup();vi.unstubAllGlobals();vi.useRealTimers()})
 it('shows weather and exact unavailable flood wording while removing Home historical/shelter calls and content',async()=>{
  render(<HomeEmergencyDashboard {...props()}/>);await settle()
  expect(screen.getByRole('heading',{name:'27 °C'})).toBeTruthy();expect(screen.getByText(/At your location: unavailable/)).toBeTruthy();expect(screen.getByLabelText('Current weather and rain').textContent).toContain('Unavailable rain forecast in the next 24 h')
  expect(screen.queryByText(/Verified Open shelters|56 reviewed/)).toBeNull();expect(screen.queryByRole('button',{name:'Refresh shelters'})).toBeNull()
  expect(screen.getByRole('link',{name:'Historical flood evidence'}).getAttribute('href')).toBe('/flood-map');expect(screen.getByRole('link',{name:'Report flooding or blocked drainage'})).toBeTruthy()
- expect(fetch.mock.calls.map(([u])=>u.split('?')[0]).sort()).toEqual(['/api/location/address','/api/official/districts','/api/official/warnings','/api/risk','/api/risk/area']);expect(mapProps.current.river).toBeUndefined();expect(screen.queryByText(/Reviewed river outlook/)).toBeNull();expect(mapProps.current.features).toBeUndefined();expect(mapProps.current.shelters).toBeUndefined()
+ expect(fetch.mock.calls.map(([u])=>u.split('?')[0]).sort()).toEqual(['/api/location/address','/api/official/districts','/api/official/warnings','/api/risk','/api/risk/area']);expect(mapProps.current).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Show map'}));await settle();expect(mapProps.current.river).toBeUndefined();expect(screen.queryByText(/Reviewed river outlook/)).toBeNull();expect(mapProps.current.features).toBeUndefined();expect(mapProps.current.shelters).toBeUndefined()
 })
 it('district-only fallback cannot display cached default weather or invent a point',async()=>{
  const p=props();render(<HomeEmergencyDashboard {...p} point={null} districtId="fixture" district={{name:'Fixture district'}}/>);
- expect(screen.queryByRole('heading',{name:'27 °C'})).toBeNull();expect(mapProps.current.point).toBeNull();expect(fetch.mock.calls.map(([u])=>u).sort()).toEqual(['/api/official/districts','/api/official/warnings'])
+ expect(screen.queryByRole('heading',{name:'27 °C'})).toBeNull();expect(mapProps.current).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Show map'}));await settle();expect(mapProps.current.point).toBeNull();expect(fetch.mock.calls.map(([u])=>u).sort()).toEqual(['/api/official/districts','/api/official/warnings'])
  fireEvent.click(screen.getByText('Choose district only'));expect(p.chooseDistrict).toHaveBeenCalledWith({id:'test-district',name:'Fixture district'})
  fireEvent.click(screen.getByText('Choose fixture locality'));expect(p.choosePoint).toHaveBeenCalledWith(expect.objectContaining({locality_id:'test-only'}))
 })
@@ -51,6 +51,7 @@ it('highlights the official IMD, SACHET and 24 h prediction cards and passes dis
  render(<HomeEmergencyDashboard {...props()}/>);await settle()
  for(const name of [/Official IMD warning/,'NDMA SACHET alerts · Karnataka','Flood & drainage risk · next 24 h'])expect(screen.getByRole('heading',{name})).toBeTruthy()
  expect(screen.queryByRole('table')).toBeNull();expect(screen.queryByRole('heading',{name:'Seven-day forecast'})).toBeNull()
+ fireEvent.click(screen.getByRole('button',{name:'Show map'}));await settle()
  expect(mapProps.current).toHaveProperty('districts');expect(mapProps.current.kind).toBe('flood');mapProps.current.onKind('drainage')
  await waitFor(()=>expect(mapProps.current.kind).toBe('drainage'))
 })
