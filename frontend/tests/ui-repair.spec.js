@@ -27,5 +27,25 @@ test('tile DOM carries origin-only identification while application response kee
  const response=await page.goto('/flood-map');expect(response.headers()['referrer-policy']).toBe('same-origin');await expect(page.locator('.intelligence-map img.leaflet-tile').first()).toHaveAttribute('referrerpolicy','origin');await expect(page.locator('.intelligence-map .leaflet-control-attribution')).toContainText('OpenStreetMap');await expect(page.locator('.intelligence-map path[fill="#dc6047"]')).toHaveCount(56)
 })
 
+// Task 1a: enable in Task 1d when session demotion and inline SVG Karnataka outline land.
+test.fixme('total tile failure renders inline SVG Karnataka outline and never re-requests OSM across routes',async({page})=>{
+ let osmRequests=0
+ await page.route('https://tile.openstreetmap.org/**',route=>{osmRequests++;return route.abort()})
+ await page.route('**/tiles/**',route=>route.abort())
+ await page.goto('/')
+ await page.getByRole('button',{name:'Show map'}).click()
+ await expect(page.getByText(/Background tiles are unavailable/)).toBeVisible()
+ await expect(page.locator('.karnataka-outline')).toBeVisible()
+ const afterHome=osmRequests
+ expect(afterHome).toBeLessThanOrEqual(1)
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Flood Map',exact:true}).click()
+ await expect(page.getByText(/Background tiles are unavailable/)).toBeVisible()
+ await expect(page.locator('.karnataka-outline')).toBeVisible()
+ expect(osmRequests).toBe(afterHome)
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Shelters',exact:true}).click()
+ await expect(page.locator('.karnataka-outline')).toBeVisible()
+ expect(osmRequests).toBe(afterHome)
+})
+
 // Not a risk test: answer live-risk requests in the browser (see liveData.js). Registered last, so it runs first.
 test.beforeEach(async ({ page }) => { await withoutLiveRisk(page) })
