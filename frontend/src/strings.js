@@ -31,4 +31,11 @@ export const STRINGS = {
     banner: 'Outside Karnataka — FloodPulse covers Karnataka only. Choose a Karnataka district to see official warnings and shelters.',
     mapClick: 'Outside Karnataka — tap inside Karnataka or choose a district.',
   },
+  disclaimer: {
+    dataPrefix: 'Weather, river and elevation data:',
+    dataSource: 'Open-Meteo',
+    dataLicence: 'CC BY 4.0',
+    page: 'Experimental student project — not an official warning. Follow IMD, KSNDMC and district advice.',
+    privacyLink: 'Privacy & terms',
+  },
 }

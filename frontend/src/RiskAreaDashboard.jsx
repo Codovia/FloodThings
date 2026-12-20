@@ -51,6 +51,6 @@ export default function RiskAreaDashboard({ area, risk = null, point, kind, onKi
     <div className="risk-area-controls"><KindToggle kind={kind} onKind={onKind} />{counts}</div>
     {body}
     {risk && point && <p className="risk-why"><Popup title="Why this risk level? (experimental)" className="risk-why-popup" label={<>Why? At your location: {risk.data ? <>Flood <RiskBadge level={risk.data.flood.level} /> Drainage <RiskBadge level={risk.data.drainage.level} /></> : risk.loading ? 'checking…' : 'unavailable'}</>}><RiskWhy risk={risk} point={point} /></Popup></p>}
-    <p className="muted fine">Rule-based index — not a flood probability or an official warning.</p>
+    <p className="muted fine">Rule-based index — not a flood probability.</p>
   </article>
 }

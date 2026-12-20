@@ -74,7 +74,7 @@ it('Rivers tab lists the checked river points with the share of forecast runs ab
  fireEvent.click(screen.getByRole('button',{name:'How the AI model was tested'}))
  expect(screen.getByRole('dialog').textContent).toMatch(/Testriver: model F1 0\.71 vs a simple rain rule 0\.62 · flagged the documented flood of 2019-08-08 1–4 days ahead/)
  fireEvent.click(screen.getByRole('button',{name:'Close'}))
- expect(screen.getByText(/Not observed water levels or an official warning/)).toBeTruthy()
+ expect(screen.getByText(/Not observed water levels\./)).toBeTruthy()
  expect(mock.circleMarker.mock.calls.some(([latlng])=>latlng[0]===13.125&&latlng[1]===74.875)).toBe(true)
  fireEvent.click(screen.getByLabelText('River flood forecast, 7 days'))
  expect(screen.getByText(/River forecast hidden/)).toBeTruthy()

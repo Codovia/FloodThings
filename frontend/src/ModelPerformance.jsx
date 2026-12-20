@@ -83,7 +83,7 @@ export default function ModelPerformance({ navigate }) {
         <div className="mp-timeline" aria-label={`Training years ${rf.train_years.join('–')}, test years ${rf.test_years.join('–')}`}>
           <span className="mp-train">Training {rf.train_years.join('–')}</span><span className="mp-test">Test {rf.test_years.join('–')}</span>
         </div>
-        <p className="muted">Experimental research results, not an official warning. Accuracy is measured against GloFAS modelled river flow, because measured Karnataka gauge data are not available.</p>
+        <p className="muted">Experimental research results. Accuracy is measured against GloFAS modelled river flow, because measured Karnataka gauge data are not available.</p>
       </section> },
       { id: 'rivers', label: 'River model', content: <section className="panel" aria-labelledby="mp-rivers">
         <h2 id="mp-rivers">AI model vs a simple rain rule, per river</h2>
