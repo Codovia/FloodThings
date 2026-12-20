@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import useMapResize from './useMapResize.js'
 import { addBasemap, BASEMAP_NOTICE } from './mapBasemap.js'
+import KarnatakaOutlineSvg from './KarnatakaOutlineSvg.jsx'
 import 'leaflet/dist/leaflet.css'
 import './WeatherLocationSelector.css'
 import LocationDirectorySelector from './LocationDirectorySelector.jsx'
@@ -63,7 +64,10 @@ export function WeatherPointMap({ point, onSelect, navigationBounds, historical 
 
   useMapResize(map)
   return <>
-    <div ref={container} className="weather-location-map" role="region" aria-label="Weather location selection map" />
+    <div style={{ position: 'relative' }}>
+      <div ref={container} className="weather-location-map" role="region" aria-label="Weather location selection map" />
+      {tileError && <KarnatakaOutlineSvg />}
+    </div>
     <div className="weather-map-actions">
       <button type="button" onClick={() => map.current?.setView([15.1, 76.1], 6)}>Show Karnataka view</button>
       <button type="button" onClick={() => map.current?.setView([point.latitude, point.longitude], 12)}>Show selected point</button>

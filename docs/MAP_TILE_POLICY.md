@@ -123,3 +123,7 @@ while strictly preserving upstream tile-usage etiquette:
   spoofing, prefetch, or bulk/offline OSM download.
 - Geographic overlays and coordinate selection remain usable; a missing
   background does not establish flood absence.
+
+### Task 1d implementation note (2026-12-20)
+- Per operator decision, the self-hosted z6–z12 Karnataka raster is served same-origin at `/api/tiles/karnataka/{z}/{x}/{y}.png` (`backend/app/basemap_tiles.py`), rendered with Pillow from `data/reference/karnataka_districts_adm2_v1/districts.geojson` (ODbL 1.0), `karnatakaHomeBoundary.json` (CC BY 2.5 IN), and `karnataka_river_points_v1/points.json`, and cached in-memory + in `FLOODPULSE_RISK_CACHE_DIR` (`/cache`).
+- On total failure of both `/api/tiles/karnataka` and `tile.openstreetmap.org`, `KarnatakaOutlineSvg` renders the 30 simplified ADM2 district polygons inline (`.karnataka-outline`) alongside `BASEMAP_NOTICE`.

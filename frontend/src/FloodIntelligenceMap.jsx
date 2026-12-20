@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import AddressLine, { usePlaceLookup } from './AddressLine.jsx'
 import L from 'leaflet'
 import { addBasemap, BASEMAP_NOTICE } from './mapBasemap.js'
+import KarnatakaOutlineSvg from './KarnatakaOutlineSvg.jsx'
 import 'leaflet/dist/leaflet.css'
 import useMapResize from './useMapResize.js'
 import useShelterDirectory, { validShelterDirectory } from './useShelterDirectory.js'
@@ -140,9 +141,10 @@ function IntelligenceGeography({district,outline,history,shelters,risk,official,
  },[point,popup])
  function zoomWater(){if(history?.geojson?.features?.length){const bounds=L.geoJSON(history.geojson).getBounds();map.current?.fitBounds(bounds,{...CLEAR_OVERLAYS,maxZoom:14,animate:false})}}
  return <>
-  <div className="intelligence-canvas">
+  <div className="intelligence-canvas" style={{ position: 'relative' }}>
   {history?.geojson?.features?.length>0&&<div className="map-actions intelligence-map-actions"><button onClick={zoomWater}>Zoom to past floods</button></div>}
   <div ref={element} className="historical-map intelligence-map" role="region" aria-label="Historical satellite floodwater and Karnataka evidence map"/>
+  {tileError&&<KarnatakaOutlineSvg districtId={district?.id||''}/>}
   {children}
   </div>
   {tileError&&<p className="notice">{BASEMAP_NOTICE}</p>}

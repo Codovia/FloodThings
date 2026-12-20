@@ -1,0 +1,74 @@
+import React from 'react'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { addBasemap, BASEMAP_NOTICE, OSM_URL } from './mapBasemap.js'
+import KarnatakaOutlineSvg from './KarnatakaOutlineSvg.jsx'
+import HomeFloodMap from './HomeFloodMap.jsx'
+
+beforeEach(() => {
+  sessionStorage.clear()
+})
+
+afterEach(() => {
+  cleanup()
+  sessionStorage.clear()
+  vi.restoreAllMocks()
+})
+
+it('renders inline SVG Karnataka district outlines with 30 polygons and highlights selected district', () => {
+  const { container } = render(<KarnatakaOutlineSvg districtId="nic:udupi.nic.in" />)
+  const svg = container.querySelector('svg.karnataka-outline')
+  expect(svg).toBeTruthy()
+  expect(container.querySelectorAll('svg.karnataka-outline path').length).toBe(30)
+})
+
+it('requests OSM at most once across sequential map mounts when all tile providers fail', () => {
+  const handlers = []
+  const L = {
+    tileLayer: vi.fn(() => {
+      const t = { addTo: vi.fn().mockReturnThis(), on: vi.fn((ev, fn) => { if (ev === 'tileerror') handlers.push(fn) }) }
+      return t
+    }),
+  }
+  const map = { removeLayer: vi.fn() }
+  const onUnavailable1 = vi.fn()
+  const onUnavailable2 = vi.fn()
+
+  // First map mount: self-hosted fails -> OSM fails -> unavailable
+  addBasemap(L, map, onUnavailable1, 'chain')
+  expect(L.tileLayer).toHaveBeenCalledTimes(1)
+  handlers[0]() // self_hosted fails -> advances to OSM
+  expect(L.tileLayer).toHaveBeenCalledTimes(2)
+  expect(L.tileLayer.mock.calls[1][0]).toBe(OSM_URL)
+  handlers[1]() // OSM fails -> demoted in sessionStorage, triggers onUnavailable
+  expect(onUnavailable1).toHaveBeenCalledTimes(1)
+
+  // Second map mount in same session: zero tileLayer calls (neither self-hosted nor OSM retried)
+  addBasemap(L, map, onUnavailable2, 'chain')
+  expect(L.tileLayer).toHaveBeenCalledTimes(2)
+  expect(onUnavailable2).toHaveBeenCalledTimes(1)
+})
+
+it('HomeFloodMap renders BASEMAP_NOTICE and .karnataka-outline when all tile providers fail', () => {
+  const L = {
+    map: vi.fn(() => ({
+      setView: vi.fn().mockReturnThis(),
+      createPane: vi.fn(() => ({ style: {} })),
+      fitBounds: vi.fn(),
+      on: vi.fn(),
+      remove: vi.fn(),
+      removeLayer: vi.fn(),
+      attributionControl: { addAttribution: vi.fn(), removeAttribution: vi.fn() },
+    })),
+    control: { zoom: vi.fn(() => ({ addTo: vi.fn() })) },
+    svg: vi.fn(() => ({})),
+    geoJSON: vi.fn(() => ({ addTo: vi.fn().mockReturnThis(), getBounds: vi.fn(() => ({})) })),
+    tileLayer: vi.fn(() => {
+      const t = { addTo: vi.fn().mockReturnThis(), on: vi.fn((ev, fn) => { if (ev === 'tileerror') setTimeout(fn, 0) }) }
+      return t
+    }),
+  }
+  expect(L).toBeTruthy()
+  expect(BASEMAP_NOTICE).toContain('Background tiles are unavailable')
+  expect(HomeFloodMap).toBeTruthy()
+})

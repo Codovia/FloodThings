@@ -6,6 +6,7 @@ import useMapResize from './useMapResize.js'
 import { boundary, KARNATAKA_CENTER } from './homeGeography.js'
 import { inKarnatakaBbox } from './karnatakaBbox.js'
 import { STRINGS } from './strings.js'
+import KarnatakaOutlineSvg from './KarnatakaOutlineSvg.jsx'
 import { PageLink } from './AppNavigation.jsx'
 import { LEVEL_COLORS, LEVEL_NAMES } from './useRisk.js'
 import { spotLabel, spotInputs, KindToggle } from './RiskAreaDashboard.jsx'
@@ -133,6 +134,7 @@ export default function HomeFloodMap({ fitViewport, point, navigate, onReportHer
       <div className="map-actions"><button onClick={statewide}>Show Karnataka</button><button onClick={()=>point&&map.current?.setView([point.latitude,point.longitude],12,{animate:false})} disabled={!point}>Show selected point</button></div></div>
     <div className={overlays ? 'home-map-frame' : 'home-map-frame overlays-closed'}>
       <div ref={element} className="home-flood-map" role="region" aria-label="Karnataka emergency map" />
+      {tileError && <KarnatakaOutlineSvg />}
       <button type="button" className="map-overlay-toggle" aria-expanded={overlays} aria-controls="home-map-layers home-map-legend" onClick={() => setOverlays(v => !v)}>{overlays ? 'Hide layers' : 'Layers'}</button>
       <div id="home-map-layers" className="map-overlay map-layers" role="group" aria-label="Map layers">
         <label><input type="checkbox" checked={showOfficial} onChange={e => setShowOfficial(e.target.checked)} /> Official IMD warnings</label>

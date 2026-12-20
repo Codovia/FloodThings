@@ -28,6 +28,7 @@ from .official import router as official_router, OfficialService, official_tls_c
 from .admin_place import router as admin_place_router, PlaceLookup
 from .location_address import router as location_address_router
 from .routing import router as routing_router
+from .basemap_tiles import router as basemap_tiles_router
 
 
 @asynccontextmanager
@@ -72,6 +73,7 @@ app.include_router(official_router)
 app.include_router(admin_place_router)
 app.include_router(location_address_router)
 app.include_router(routing_router)
+app.include_router(basemap_tiles_router)
 
 
 class WithoutQueryString(logging.Filter):
