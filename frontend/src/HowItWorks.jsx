@@ -55,6 +55,8 @@ export default function HowItWorks({ navigate }) {
         <tbody>{STRINGS.howItWorks.zonesRows.map(z => <tr key={z.id}><td><strong>{z.label}</strong></td><td>{z.range}</td><td>{z.count}: {z.districts}</td></tr>)}</tbody>
       </table></div>
       <p className="muted">{STRINGS.howItWorks.zonesImdNote}</p>
+      <p>The 3-day statewide flood-risk layer (<code>flood_grid_v2</code>) scores all 256 ~28 km areas across six terms: 24 h rain (<code>R24</code>, 0–3), 72 h rain (<code>R72</code>, 0–2), 5-day antecedent rain (<code>A</code>, 0–2), GLO-90 terrain (<code>T</code>, 0–2), modelled GloFAS river state or OSM proximity fallback (<code>V</code>, 0–5), and history/reports (<code>H</code>, 0–1), with bands 0–3 Low, 4–6 Moderate, 7–9 High, and 10–15 Severe. Only 75 of 256 areas have a modelled GloFAS river cell (<code>rl2 ≥ 20 m³/s</code>).</p>
+      <p><a href="/FLOOD_METHOD.md" target="_blank" rel="noopener noreferrer">Read FLOOD_METHOD.md</a> for exact percentiles, coverage, backtest results, and limitations.</p>
     </section>
       </> },
       { id: 'ml', label: 'AI models', content: <>

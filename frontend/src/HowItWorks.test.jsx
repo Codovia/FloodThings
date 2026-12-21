@@ -18,4 +18,6 @@ it('lists all four Karnataka rainfall zones with their rainfall ranges and IMD s
   }
   expect(text).toMatch(/Official IMD rainfall categories/i)
   expect(text).toMatch(/separate IMD-attributed display layer/i)
+  expect(text).toContain('flood_grid_v2')
+  expect(screen.getByRole('link', { name: /FLOOD_METHOD\.md/i }).getAttribute('href')).toBe('/FLOOD_METHOD.md')
 })
