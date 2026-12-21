@@ -1,4 +1,4 @@
-"""Retrospective backtest of flood_grid_v1 against three documented Karnataka floods.
+"""Retrospective backtest of flood_grid_v2 against three documented Karnataka floods.
 
 Events (pre-declared, zero threshold tuning):
   1. Aug 2018 (2018-08-16): Kodagu, Hassan
@@ -6,13 +6,12 @@ Events (pre-declared, zero threshold tuning):
   3. Sep 2022 (2022-09-05): Bengaluru Urban
 
 Compares:
-  - Full index (flood_grid_v1: R24 + R72 + A + T + V + H)
+  - Full index (flood_grid_v2: R24 + R72 + A + T + V[0..5] + H, bands 0–15)
   - Rainfall-only baseline (T = V = H = 0, same band cutoffs)
+  - Pre-patch flood_grid_v1 reference (embedded from the v1 backtest run)
 
-Uses local IMD 0.25° daily gridded rainfall (1995–2024) bilinearly interpolated to each
-cell centroid, and Open-Meteo historical GloFAS daily deterministic river_discharge
-(note: ensemble member columns are null on historical dates, so Q > rl2 maps to share=1.0
-and Q <= rl2 maps to share=0.0).
+Flagged cells outside each event's affected-district mask are recorded as
+"not_verified_as_true_negatives" — never assumed to be dry or flood-free without evidence.
 
 Outputs:
   data/reference/karnataka_flood_grid_backtest_v1/backtest_results.json
@@ -36,7 +35,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.flood_grid import load_static_cells, score_flood_cell  # noqa: E402
+from app.flood_grid import METHOD_VERSION, load_static_cells, score_flood_cell  # noqa: E402
 from app.regional_thresholds import load_zone_thresholds  # noqa: E402
 
 GRD_DIR = ROOT / "data" / "tmp" / "imd_rain_025"
@@ -47,6 +46,48 @@ HEADERS = {"User-Agent": "FloodPulse-Karnataka/1.0 (student flood-risk prototype
 
 NLAT, NLON = 129, 135
 LAT0, LON0, STEP = 6.5, 66.5, 0.25
+
+# Exact pre-patch flood_grid_v1 results (commit df49301) kept for side-by-side comparison.
+PRE_PATCH_V1 = {
+    "kodagu_2018": {
+        "affected_cells": 15,
+        "unaffected_cells": 241,
+        "hits_high_or_severe": 4,
+        "hit_rate": 0.2667,
+        "false_positives_high_or_severe": 15,
+        "false_positive_rate": 0.0622,
+        "baseline_hits_high_or_severe": 1,
+        "baseline_hit_rate": 0.0667,
+        "baseline_fp_high_or_severe": 1,
+        "baseline_fp_rate": 0.0041,
+    },
+    "north_karnataka_2019": {
+        "affected_cells": 58,
+        "unaffected_cells": 198,
+        "hits_high_or_severe": 10,
+        "hit_rate": 0.1724,
+        "false_positives_high_or_severe": 61,
+        "false_positive_rate": 0.3081,
+        "baseline_hits_high_or_severe": 6,
+        "baseline_hit_rate": 0.1034,
+        "baseline_fp_high_or_severe": 28,
+        "baseline_fp_rate": 0.1414,
+        "downstream_four_districts_hits": 0,
+        "downstream_four_districts_cells": 40,
+    },
+    "bengaluru_2022": {
+        "affected_cells": 3,
+        "unaffected_cells": 253,
+        "hits_high_or_severe": 2,
+        "hit_rate": 0.6667,
+        "false_positives_high_or_severe": 3,
+        "false_positive_rate": 0.0119,
+        "baseline_hits_high_or_severe": 0,
+        "baseline_hit_rate": 0.0,
+        "baseline_fp_high_or_severe": 0,
+        "baseline_fp_rate": 0.0,
+    },
+}
 
 EVENTS = [
     {
@@ -171,6 +212,8 @@ def evaluate_event(event: dict, cells: tuple[dict, ...], thresholds, glofas_q: d
     def run_variant(rainfall_only: bool) -> dict:
         aff_bands: Counter[str] = Counter()
         unaff_bands: Counter[str] = Counter()
+        outside_flagged_by_dist: Counter[str] = Counter()
+        per_dist: dict[str, dict] = {}
         aff_hits = 0
         unaff_fp = 0
         aff_total = 0
@@ -179,14 +222,13 @@ def evaluate_event(event: dict, cells: tuple[dict, ...], thresholds, glofas_q: d
 
         for c in cells:
             r24, r72, r5 = interp_rain_window(arr, c["lat"], c["lon"], idx, window_mode=window_mode)
-            share = None
+            q = None
             glofas_avail = False
             if c.get("has_glofas_cell") and c.get("glofas_cell"):
                 g = c["glofas_cell"]
                 q = glofas_q.get(f"{g['query_lat']:.3f}_{g['query_lon']:.3f}")
                 if q is not None:
                     glofas_avail = True
-                    share = 1.0 if q > g["rl2_m3s"] else 0.0
 
             res = score_flood_cell(
                 c,
@@ -194,7 +236,7 @@ def evaluate_event(event: dict, cells: tuple[dict, ...], thresholds, glofas_q: d
                 rain_24h_mm=r24,
                 rain_72h_mm=r72,
                 rain_5d_mm=r5,
-                glofas_share_above_2yr=share,
+                glofas_discharge_m3s=q,
                 glofas_available=glofas_avail,
                 approved_reports_in_cell=0,
                 thresholds=thresholds,
@@ -206,13 +248,18 @@ def evaluate_event(event: dict, cells: tuple[dict, ...], thresholds, glofas_q: d
             if is_affected:
                 aff_total += 1
                 aff_bands[lvl] += 1
+                entry = per_dist.setdefault(c["district"], {"cells": 0, "hits_high_or_severe": 0, "bands": Counter()})
+                entry["cells"] += 1
+                entry["bands"][lvl] += 1
                 if is_flagged:
                     aff_hits += 1
+                    entry["hits_high_or_severe"] += 1
             else:
                 unaff_total += 1
                 unaff_bands[lvl] += 1
                 if is_flagged:
                     unaff_fp += 1
+                    outside_flagged_by_dist[c["district"]] += 1
             if is_affected and window_mode == "forward" and not rainfall_only:
                 cell_details.append({
                     "cell_id": c["cell_id"],
@@ -221,10 +268,20 @@ def evaluate_event(event: dict, cells: tuple[dict, ...], thresholds, glofas_q: d
                     "score": res["score"],
                     "level": lvl,
                     "terms": res["terms"],
+                    "river_confidence": res["river_confidence"],
                     "rain_24h_mm": None if r24 is None else round(r24, 1),
                     "rain_72h_mm": None if r72 is None else round(r72, 1),
                     "rain_5d_mm": None if r5 is None else round(r5, 1),
                 })
+
+        per_dist_clean = {
+            d: {
+                "cells": info["cells"],
+                "hits_high_or_severe": info["hits_high_or_severe"],
+                "bands": dict(sorted(info["bands"].items())),
+            }
+            for d, info in sorted(per_dist.items())
+        }
 
         return {
             "affected_cells": aff_total,
@@ -233,6 +290,9 @@ def evaluate_event(event: dict, cells: tuple[dict, ...], thresholds, glofas_q: d
             "hit_rate": round(aff_hits / aff_total, 4) if aff_total else 0.0,
             "false_positives_high_or_severe": unaff_fp,
             "false_positive_rate": round(unaff_fp / unaff_total, 4) if unaff_total else 0.0,
+            "outside_mask_label": "not_verified_as_true_negatives",
+            "outside_mask_flagged_by_district": dict(outside_flagged_by_dist.most_common()),
+            "per_district_affected": per_dist_clean,
             "band_counts_affected": dict(sorted(aff_bands.items())),
             "band_counts_unaffected": dict(sorted(unaff_bands.items())),
             **({"affected_cell_details": cell_details} if cell_details else {}),
@@ -240,13 +300,21 @@ def evaluate_event(event: dict, cells: tuple[dict, ...], thresholds, glofas_q: d
 
     full_res = run_variant(rainfall_only=False)
     base_res = run_variant(rainfall_only=True)
+    v1_ref = PRE_PATCH_V1[event["id"]]
     return {
         **event,
         "window_mode": window_mode,
+        "pre_patch_v1": v1_ref,
         "full_index": full_res,
         "rainfall_only_baseline": base_res,
         "delta_hit_rate": round(full_res["hit_rate"] - base_res["hit_rate"], 4),
         "delta_false_positive_rate": round(full_res["false_positive_rate"] - base_res["false_positive_rate"], 4),
+        "v2_vs_v1_delta": {
+            "delta_hits": full_res["hits_high_or_severe"] - v1_ref["hits_high_or_severe"],
+            "delta_hit_rate": round(full_res["hit_rate"] - v1_ref["hit_rate"], 4),
+            "delta_false_positives": full_res["false_positives_high_or_severe"] - v1_ref["false_positives_high_or_severe"],
+            "delta_false_positive_rate": round(full_res["false_positive_rate"] - v1_ref["false_positive_rate"], 4),
+        },
     }
 
 
@@ -268,24 +336,33 @@ def main() -> int:
             "rainfall_only_baseline": {k: v for k, v in res_ctr["rainfall_only_baseline"].items() if k != "affected_cell_details"},
             "delta_hit_rate": res_ctr["delta_hit_rate"],
         })
-        f, b = res_fwd["full_index"], res_fwd["rainfall_only_baseline"]
+        f, b, v1 = res_fwd["full_index"], res_fwd["rainfall_only_baseline"], res_fwd["pre_patch_v1"]
+        dv = res_fwd["v2_vs_v1_delta"]
         print(
             f"[{event['id']}] {event['event_date']} | aff={f['affected_cells']} unaff={f['unaffected_cells']} | "
-            f"FULL hit={f['hits_high_or_severe']}/{f['affected_cells']} ({f['hit_rate']:.1%}) fp={f['false_positives_high_or_severe']}/{f['unaffected_cells']} ({f['false_positive_rate']:.1%}) | "
-            f"RAIN-ONLY hit={b['hits_high_or_severe']}/{b['affected_cells']} ({b['hit_rate']:.1%}) fp={b['false_positives_high_or_severe']}/{b['unaffected_cells']} ({b['false_positive_rate']:.1%}) | "
-            f"delta_hit={res_fwd['delta_hit_rate']:+.1%}"
+            f"v1={v1['hits_high_or_severe']}/{v1['affected_cells']} ({v1['hit_rate']:.1%}, fp {v1['false_positives_high_or_severe']}/{v1['unaffected_cells']}) -> "
+            f"v2={f['hits_high_or_severe']}/{f['affected_cells']} ({f['hit_rate']:.1%}, fp {f['false_positives_high_or_severe']}/{f['unaffected_cells']}) "
+            f"[d_hit={dv['delta_hit_rate']:+.1%}, d_fp={dv['delta_false_positive_rate']:+.1%}] | "
+            f"RAIN-ONLY={b['hits_high_or_severe']}/{b['affected_cells']} ({b['hit_rate']:.1%})"
         )
+        print("  per-district:", {d: f"{v['hits_high_or_severe']}/{v['cells']}" for d, v in f["per_district_affected"].items()})
 
     built_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     doc = {
         "version": "karnataka_flood_grid_backtest_v1",
         "built_at": built_at,
-        "method_version": "flood_grid_v1",
+        "method_version": METHOD_VERSION,
         "cell_count": len(cells),
         "primary_window": "day_t_rain_24h, t..t+2_rain_72h (perfect-prognosis forward), t-5..t-1_rain_5d",
+        "outside_mask_note": (
+            "Flagged cells outside each event's affected-district list are not verified as true negatives "
+            "(other districts may also have experienced unrecorded or separate flooding on the same date)."
+        ),
         "glofas_note": (
             "Open-Meteo returns null for ensemble member columns on historical reanalysis dates. "
-            "Consolidated deterministic river_discharge Q is mapped to share=1.0 (V=3) when Q > rl2 and share=0.0 (V=0) when Q <= rl2."
+            "Consolidated deterministic river_discharge Q is compared directly against rl5, rl2, and 0.9*rl2 "
+            "(V=5 if Q>rl5, V=4 if Q>rl2, V=3 if Q>=0.9*rl2, V=2 otherwise on GloFAS cells). "
+            "This makes V coarser than a 50-member ensemble spread."
         ),
         "events": primary_results,
         "supplementary_centered_window": centered_results,
@@ -299,6 +376,7 @@ def main() -> int:
 
     manifest = {
         "version": "karnataka_flood_grid_backtest_v1",
+        "method_version": METHOD_VERSION,
         "built_at": built_at,
         "event_count": len(primary_results),
         "cell_count": len(cells),

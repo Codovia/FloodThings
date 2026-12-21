@@ -1,6 +1,7 @@
 {
   "version": "karnataka_flood_grid_backtest_v1",
-  "built_at": "2026-12-21T17:06:19+00:00",
+  "method_version": "flood_grid_v2",
+  "built_at": "2026-12-21T18:28:24+00:00",
   "event_count": 3,
   "cell_count": 256,
   "sources": {
@@ -10,8 +11,8 @@
   },
   "files": {
     "backtest_results.json": {
-      "bytes": 42924,
-      "sha256": "0808ff4d802357bb1ff6776ac19961f39a8f331125d483a1f31088bbcd83ae6f"
+      "bytes": 58244,
+      "sha256": "2eebc10a4114a1e2ae948e1ef7f87b5b0cf1b34e78ece00e6dcee0c7ef1f11f3"
     }
   }
 }
