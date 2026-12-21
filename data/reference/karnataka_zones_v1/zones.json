@@ -1,0 +1,232 @@
+{
+  "version": "karnataka_zones_v1",
+  "built_at": "2026-12-21T16:31:39+00:00",
+  "years": [
+    1995,
+    2024
+  ],
+  "grid": {
+    "lat0": 6.5,
+    "lon0": 66.5,
+    "step": 0.25
+  },
+  "percentile_basis": "wet_days_ge_1.0_mm",
+  "source": {
+    "name": "IMD Pune 0.25° daily gridded rainfall (1995–2024)",
+    "url": "https://www.imdpune.gov.in/cmpg/Griddata/Rainfall_25_Bin.html",
+    "citation": "Pai D.S. et al. (2014), Mausam 65(1):1–18",
+    "license": "Official IMD data; cited (raw grids not redistributed)"
+  },
+  "zone_order": [
+    "coastal",
+    "malnad",
+    "north_interior",
+    "south_maidan"
+  ],
+  "district_count": 31,
+  "zones": {
+    "coastal": {
+      "id": "coastal",
+      "label": "Coastal",
+      "districts": [
+        "Uttara Kannada",
+        "Udupi",
+        "Dakshina Kannada"
+      ],
+      "district_count": 3,
+      "nominal_annual_range_mm": [
+        3000,
+        4000
+      ],
+      "imd_node_count": 25,
+      "years": [
+        1995,
+        2024
+      ],
+      "mean_annual_mm": 3179.3,
+      "sw_monsoon_share": 0.8531,
+      "percentile_basis": "wet_days_ge_1.0_mm",
+      "wet_day_count": 103611,
+      "total_day_count": 273950,
+      "daily_percentiles_mm": {
+        "p50": 12.4,
+        "p90": 57.8,
+        "p95": 80.8,
+        "p99": 135.2
+      },
+      "daily_all_days_percentiles_mm": {
+        "p50": 0.0,
+        "p90": 28.3,
+        "p95": 49.0,
+        "p99": 102.3
+      },
+      "rain_3d_percentiles_mm": {
+        "p90": 140.3,
+        "p95": 197.8,
+        "p99": 323.8
+      },
+      "rain_5d_percentiles_mm": {
+        "p90": 214.7,
+        "p95": 300.7,
+        "p99": 485.6
+      }
+    },
+    "malnad": {
+      "id": "malnad",
+      "label": "Malnad / Western Ghats",
+      "districts": [
+        "Kodagu",
+        "Chikkamagaluru",
+        "Shivamogga",
+        "Hassan"
+      ],
+      "district_count": 4,
+      "nominal_annual_range_mm": [
+        1500,
+        3000
+      ],
+      "imd_node_count": 36,
+      "years": [
+        1995,
+        2024
+      ],
+      "mean_annual_mm": 1553.8,
+      "sw_monsoon_share": 0.7438,
+      "percentile_basis": "wet_days_ge_1.0_mm",
+      "wet_day_count": 118776,
+      "total_day_count": 394488,
+      "daily_percentiles_mm": {
+        "p50": 7.1,
+        "p90": 33.9,
+        "p95": 50.6,
+        "p99": 95.8
+      },
+      "daily_all_days_percentiles_mm": {
+        "p50": 0.0,
+        "p90": 12.4,
+        "p95": 23.7,
+        "p99": 61.7
+      },
+      "rain_3d_percentiles_mm": {
+        "p90": 65.6,
+        "p95": 104.1,
+        "p99": 221.1
+      },
+      "rain_5d_percentiles_mm": {
+        "p90": 93.1,
+        "p95": 149.5,
+        "p99": 330.7
+      }
+    },
+    "north_interior": {
+      "id": "north_interior",
+      "label": "North Interior",
+      "districts": [
+        "Belagavi",
+        "Bagalkot",
+        "Vijayapura",
+        "Kalaburagi",
+        "Bidar",
+        "Yadgir",
+        "Raichur",
+        "Koppal",
+        "Gadag",
+        "Dharwad",
+        "Haveri",
+        "Ballari",
+        "Vijayanagara"
+      ],
+      "district_count": 13,
+      "nominal_annual_range_mm": [
+        500,
+        700
+      ],
+      "imd_node_count": 118,
+      "years": [
+        1995,
+        2024
+      ],
+      "mean_annual_mm": 684.1,
+      "sw_monsoon_share": 0.683,
+      "percentile_basis": "wet_days_ge_1.0_mm",
+      "wet_day_count": 243572,
+      "total_day_count": 1293044,
+      "daily_percentiles_mm": {
+        "p50": 5.2,
+        "p90": 23.6,
+        "p95": 33.9,
+        "p99": 61.0
+      },
+      "daily_all_days_percentiles_mm": {
+        "p50": 0.0,
+        "p90": 4.7,
+        "p95": 11.2,
+        "p99": 33.0
+      },
+      "rain_3d_percentiles_mm": {
+        "p90": 39.4,
+        "p95": 55.0,
+        "p99": 96.2
+      },
+      "rain_5d_percentiles_mm": {
+        "p90": 52.6,
+        "p95": 72.1,
+        "p99": 123.1
+      }
+    },
+    "south_maidan": {
+      "id": "south_maidan",
+      "label": "South Maidan",
+      "districts": [
+        "Bengaluru Urban",
+        "Bengaluru Rural",
+        "Ramanagara",
+        "Tumakuru",
+        "Kolar",
+        "Chikkaballapura",
+        "Mysuru",
+        "Mandya",
+        "Chamarajanagar",
+        "Davanagere",
+        "Chitradurga"
+      ],
+      "district_count": 11,
+      "nominal_annual_range_mm": [
+        700,
+        900
+      ],
+      "imd_node_count": 74,
+      "years": [
+        1995,
+        2024
+      ],
+      "mean_annual_mm": 794.9,
+      "sw_monsoon_share": 0.5205,
+      "percentile_basis": "wet_days_ge_1.0_mm",
+      "wet_day_count": 171524,
+      "total_day_count": 810892,
+      "daily_percentiles_mm": {
+        "p50": 5.5,
+        "p90": 24.6,
+        "p95": 35.2,
+        "p99": 61.7
+      },
+      "daily_all_days_percentiles_mm": {
+        "p50": 0.0,
+        "p90": 5.9,
+        "p95": 13.1,
+        "p99": 36.1
+      },
+      "rain_3d_percentiles_mm": {
+        "p90": 41.1,
+        "p95": 57.4,
+        "p99": 97.4
+      },
+      "rain_5d_percentiles_mm": {
+        "p90": 54.7,
+        "p95": 75.4,
+        "p99": 125.4
+      }
+    }
+  }
+}

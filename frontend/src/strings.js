@@ -45,4 +45,16 @@ export const STRINGS = {
     osmDirections: 'Map directions (unverified)',
     osmUnverifiedBadge: 'OSM · unverified',
   },
+  howItWorks: {
+    zonesTabLabel: 'Rainfall zones',
+    zonesHeading: 'Four rainfall zones across Karnataka',
+    zonesIntro: 'One statewide rainfall cutoff does not fit Karnataka: 80 mm in a day is routine during the coastal monsoon but rare and damaging in the dry interior. The statewide flood-risk index scores each ~28 km area against its own zone percentiles from 30 years of IMD 0.25° daily rainfall (1995–2024, wet days ≥ 1.0 mm).',
+    zonesImdNote: 'Official IMD rainfall categories (heavy ≥ 64.5 mm, very heavy ≥ 115.6 mm, extremely heavy ≥ 204.5 mm) remain visible as a separate IMD-attributed display layer and do not drive the zone-relative FloodPulse score.',
+    zonesRows: [
+      { id: 'coastal', label: 'Coastal', range: '3,000–4,000 mm', count: '3 districts', districts: 'Uttara Kannada, Udupi, Dakshina Kannada' },
+      { id: 'malnad', label: 'Malnad / Western Ghats', range: '1,500–3,000 mm', count: '4 districts', districts: 'Kodagu, Chikkamagaluru, Shivamogga, Hassan' },
+      { id: 'north_interior', label: 'North Interior', range: '500–700 mm', count: '13 districts', districts: 'Belagavi, Bagalkot, Vijayapura, Kalaburagi, Bidar, Yadgir, Raichur, Koppal, Gadag, Dharwad, Haveri, Ballari, Vijayanagara' },
+      { id: 'south_maidan', label: 'South Maidan', range: '700–900 mm', count: '11 districts', districts: 'Bengaluru Urban, Bengaluru Rural, Ramanagara, Tumakuru, Kolar, Chikkaballapura, Mysuru, Mandya, Chamarajanagar, Davanagere, Chitradurga' },
+    ],
+  },
 }

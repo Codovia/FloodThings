@@ -3,6 +3,7 @@ import { PageLink } from './AppNavigation.jsx'
 import { LEVEL_COLORS } from './useRisk.js'
 import './HowItWorks.css'
 import ScreenTabs from './ScreenTabs.jsx'
+import { STRINGS } from './strings.js'
 
 // Explains the risk index, the river flood forecast and which machine-learning models failed or work.
 const PIPELINE = [
@@ -43,6 +44,17 @@ export default function HowItWorks({ navigate }) {
       </table></div>
       <p className="muted">Flood risk is about rivers and low land. Drainage risk is about water that cannot drain away in towns.</p>
       <p className="muted">Separately, the Flood Map's <strong>Rivers</strong> tab compares the 50-run GloFAS river forecast with each river's own 2-, 5- and 10-year flood levels at six points (Krishna, Ghataprabha, Kabini, Netravati, Tungabhadra, Kali). Each point was kept only because its model cell lies on that river in OpenStreetMap and its largest past flows match documented floods.</p>
+    </section>
+      </> },
+      { id: 'zones', label: STRINGS.howItWorks.zonesTabLabel, content: <>
+    <section className="panel" aria-labelledby="how-zones">
+      <h2 id="how-zones">{STRINGS.howItWorks.zonesHeading}</h2>
+      <p>{STRINGS.howItWorks.zonesIntro}</p>
+      <div className="how-table"><table>
+        <thead><tr><th>Zone</th><th>Typical annual rainfall</th><th>Districts</th></tr></thead>
+        <tbody>{STRINGS.howItWorks.zonesRows.map(z => <tr key={z.id}><td><strong>{z.label}</strong></td><td>{z.range}</td><td>{z.count}: {z.districts}</td></tr>)}</tbody>
+      </table></div>
+      <p className="muted">{STRINGS.howItWorks.zonesImdNote}</p>
     </section>
       </> },
       { id: 'ml', label: 'AI models', content: <>

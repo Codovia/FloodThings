@@ -1,0 +1,34 @@
+{
+  "version": "karnataka_zones_v1",
+  "built_at": "2026-12-21T16:31:39+00:00",
+  "years": [
+    1995,
+    2024
+  ],
+  "district_count": 31,
+  "zone_counts": {
+    "coastal": 3,
+    "malnad": 4,
+    "north_interior": 13,
+    "south_maidan": 11
+  },
+  "imd_nodes_per_zone": {
+    "coastal": 25,
+    "malnad": 36,
+    "north_interior": 118,
+    "south_maidan": 74
+  },
+  "percentile_basis": "wet_days_ge_1.0_mm",
+  "source": {
+    "name": "IMD Pune 0.25° daily gridded rainfall (1995–2024)",
+    "url": "https://www.imdpune.gov.in/cmpg/Griddata/Rainfall_25_Bin.html",
+    "citation": "Pai D.S. et al. (2014), Mausam 65(1):1–18",
+    "license": "Official IMD data; cited (raw grids not redistributed)"
+  },
+  "files": {
+    "zones.json": {
+      "bytes": 5069,
+      "sha256": "4c09b17f3ab365f94f4dffeccba39218af2d89ca21ad75d1e521c9c9d46d4133"
+    }
+  }
+}
