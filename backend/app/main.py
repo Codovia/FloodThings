@@ -30,6 +30,7 @@ from .admin_place import router as admin_place_router, PlaceLookup
 from .location_address import router as location_address_router
 from .routing import router as routing_router
 from .basemap_tiles import router as basemap_tiles_router
+from .flood_risk_api import FloodRiskService, router as flood_risk_router
 
 
 @asynccontextmanager
@@ -40,6 +41,7 @@ async def lifespan(app: FastAPI):
         app.state.reverse_geocoder = ReverseGeocoder(client)
         app.state.river_forecast = RiverForecast(client)
         app.state.risk = RiskService(client)
+        app.state.flood_risk = FloodRiskService(client)
         # IMD and NDMA SACHET get their own client with the extra pinned root (see official.py).
         official_client = httpx.AsyncClient(timeout=httpx.Timeout(10.0), follow_redirects=False, verify=official_tls_context())
         app.state.official = OfficialService(official_client)
@@ -76,6 +78,7 @@ app.include_router(admin_place_router)
 app.include_router(location_address_router)
 app.include_router(routing_router)
 app.include_router(basemap_tiles_router)
+app.include_router(flood_risk_router)
 
 
 class WithoutQueryString(logging.Filter):
