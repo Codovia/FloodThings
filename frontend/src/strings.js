@@ -57,4 +57,16 @@ export const STRINGS = {
       { id: 'south_maidan', label: 'South Maidan', range: '700–900 mm', count: '11 districts', districts: 'Bengaluru Urban, Bengaluru Rural, Ramanagara, Tumakuru, Kolar, Chikkaballapura, Mysuru, Mandya, Chamarajanagar, Davanagere, Chitradurga' },
     ],
   },
+  floodMap: {
+    floodLayerLabel: 'Flood risk · next 3 days',
+    zonesLayerLabel: 'Rainfall zones',
+    resolutionNote: '~28 km areas — not your street.',
+    screeningNote: 'Rule-based screening index — not a flood probability.',
+    dayGroupLabel: 'Flood risk forecast day',
+    lowRiverNote: 'River confidence: low — OSM river proximity fallback (no modelled GloFAS river cell within ~5 km).',
+    highRiverNote: 'River confidence: high — modelled GloFAS river cell within ~5 km.',
+    whyHeading: 'Why this risk level?',
+    unavailableNote: 'Flood-risk screening grid unavailable right now; missing data never defaults to Low.',
+    methodLinkLabel: 'Read FLOOD_METHOD.md',
+  },
 }

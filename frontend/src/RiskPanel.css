@@ -118,6 +118,17 @@
 .notify-compose>h3{margin:0 0 6px}
 .notify-suggestions .risk-suggestions{border:1px solid #d7dfdd;border-radius:10px;padding:8px 12px;margin:0 0 10px;background:#fbfdfd}
 .notify-suggestions .risk-suggestions h3{margin:0 0 4px;font-size:1rem}
+
+/* 3-day statewide flood-risk screening grid */
+.flood-day-picker{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+.flood-day-picker button{min-height:30px;padding:3px 10px;font-size:.8125rem;border:1px solid #165e63;background:#fff;color:#165e63;border-radius:999px;cursor:pointer}
+.flood-day-picker button[aria-pressed="true"]{background:#165e63;color:#fff;font-weight:700}
+.flood-cell-terms{width:100%;border-collapse:collapse;font-size:.8125rem;margin:6px 0}
+.flood-cell-terms th,.flood-cell-terms td{border-bottom:1px solid #e3ebe9;padding:3px 6px;text-align:left}
+.flood-cell-terms td.num{text-align:right;font-variant-numeric:tabular-nums}
+.flood-zone-label{font-weight:700;font-size:.75rem;color:#15395f;background:rgba(255,255,255,.92);border:1px solid #adbfcc;border-radius:4px;padding:1px 5px}
+.flood-river-conf{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.75rem;font-weight:700;background:#eef6fb;color:#15395f}
+.flood-river-conf[data-level="low"]{background:#fff4d6;color:#7a4d00}
 .notify-suggestions .risk-suggestions>p{font-size:.8125rem}
 .notify-suggestions button,.notify-history-head button{min-height:34px;padding:5px 12px;font-size:.8125rem}
 .notify-draft-note{padding:6px 10px;border-radius:8px;background:#eef6fb;font-weight:600}
