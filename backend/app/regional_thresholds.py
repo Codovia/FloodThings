@@ -7,9 +7,19 @@ Copernicus GLO-90 elevation stencil.
 """
 import json
 import math
+from functools import lru_cache
 from pathlib import Path
 
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / 'data/reference/karnataka_rain_climatology_v1/climatology.json'
+ZONES_PATH = Path(__file__).resolve().parents[2] / 'data/reference/karnataka_zones_v1/zones.json'
+ZONES_VERSION = 'karnataka_zones_v1'
+IMD_OFFICIAL_CATEGORIES = (
+    (204.5, 'extremely heavy'),
+    (115.6, 'very heavy'),
+    (64.5, 'heavy'),
+    (15.6, 'moderate'),
+    (0.0, 'light or none'),
+)
 VERSION = 'karnataka_rain_climatology_v1'
 INTERP_FIELDS = ('mean_annual_mm', 'rl2_1d', 'rl5_1d', 'rl10_1d', 'rl2_5d', 'rl5_5d')
 
@@ -145,4 +155,108 @@ def terrain_metrics(z, latitude: float):
         'hollow': hollow,
         'steep': steep,
         'points': points,
+    }
+
+
+def imd_official_category(rain_24h_mm: float) -> dict:
+    """Official IMD 24-hour rainfall category (display-only; never drives zone-relative scores)."""
+    value = float(rain_24h_mm)
+    for minimum, label in IMD_OFFICIAL_CATEGORIES:
+        if value >= minimum:
+            return {
+                'category': label,
+                'threshold_mm': minimum,
+                'source': 'India Meteorological Department (IMD)',
+                'role': 'display_only',
+            }
+    return {
+        'category': 'light or none',
+        'threshold_mm': 0.0,
+        'source': 'India Meteorological Department (IMD)',
+        'role': 'display_only',
+    }
+
+
+class ZoneThresholds:
+    """Zone-level 30-year IMD rainfall percentiles for the statewide flood screening grid."""
+
+    def __init__(self, doc: dict):
+        if doc.get('version') != ZONES_VERSION:
+            raise ValueError(f"Unexpected zones version: {doc.get('version')!r}")
+        zones = doc.get('zones')
+        if not isinstance(zones, dict) or not zones:
+            raise ValueError('Zones document has no zones')
+        self.version = ZONES_VERSION
+        self.years = tuple(doc.get('years') or (1995, 2024))
+        self.percentile_basis = doc.get('percentile_basis', 'wet_days_ge_1.0_mm')
+        self._zones = zones
+
+    @classmethod
+    def load(cls, path: Path | str = ZONES_PATH) -> 'ZoneThresholds':
+        return cls(json.loads(Path(path).read_text(encoding='utf-8')))
+
+    def for_zone(self, zone: str) -> dict:
+        if zone not in self._zones:
+            raise ValueError(f'Unknown rainfall zone: {zone!r}')
+        return self._zones[zone]
+
+
+@lru_cache(maxsize=1)
+def load_zone_thresholds() -> ZoneThresholds:
+    return ZoneThresholds.load(ZONES_PATH)
+
+
+def score_zone_rainfall(
+    zone: str,
+    rain_24h_mm: float,
+    rain_72h_mm: float,
+    rain_5d_mm: float,
+    thresholds: ZoneThresholds | None = None,
+) -> dict:
+    """Score 24 h, 72 h, and 5-day antecedent rainfall against a zone's 30-year IMD percentiles."""
+    zt = thresholds if thresholds is not None else load_zone_thresholds()
+    meta = zt.for_zone(zone)
+    d = meta['daily_percentiles_mm']
+    r3 = meta['rain_3d_percentiles_mm']
+    r5 = meta['rain_5d_percentiles_mm']
+
+    r24 = float(rain_24h_mm)
+    r72 = float(rain_72h_mm)
+    r5d = float(rain_5d_mm)
+
+    if r24 >= d['p99']:
+        r24_pts, r24_pct = 3, 'p99'
+    elif r24 >= d['p95']:
+        r24_pts, r24_pct = 2, 'p95'
+    elif r24 >= d['p90']:
+        r24_pts, r24_pct = 1, 'p90'
+    else:
+        r24_pts, r24_pct = 0, 'below_p90'
+
+    if r72 >= r3['p99']:
+        r72_pts, r72_pct = 2, 'p99'
+    elif r72 >= r3['p95']:
+        r72_pts, r72_pct = 1, 'p95'
+    else:
+        r72_pts, r72_pct = 0, 'below_p95'
+
+    if r5d >= r5['p95']:
+        a_pts, a_pct = 2, 'p95'
+    elif r5d >= r5['p90']:
+        a_pts, a_pct = 1, 'p90'
+    else:
+        a_pts, a_pct = 0, 'below_p90'
+
+    return {
+        'zone': zone,
+        'R24': r24_pts,
+        'R72': r72_pts,
+        'A': a_pts,
+        'r24_percentile': r24_pct,
+        'r72_percentile': r72_pct,
+        'a_percentile': a_pct,
+        'thresholds_used': {'p90': d['p90'], 'p95': d['p95'], 'p99': d['p99']},
+        'thresholds_72h_used': {'p95': r3['p95'], 'p99': r3['p99']},
+        'thresholds_5d_used': {'p90': r5['p90'], 'p95': r5['p95']},
+        'imd_category': imd_official_category(r24),
     }
