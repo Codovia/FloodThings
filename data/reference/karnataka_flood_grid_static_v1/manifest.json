@@ -1,0 +1,39 @@
+{
+  "version": "karnataka_flood_grid_static_v1",
+  "built_at": "2026-12-21T17:04:34+00:00",
+  "cell_count": 256,
+  "by_zone": {
+    "coastal": 25,
+    "malnad": 33,
+    "north_interior": 122,
+    "south_maidan": 76
+  },
+  "terrain_valid_count": 256,
+  "osm_river_within_5km_count": 158,
+  "has_glofas_cell_count": 75,
+  "gfd_flood_in_cell_count": 3,
+  "sources": {
+    "terrain": {
+      "name": "Open-Meteo Elevation API (Copernicus GLO-90)",
+      "license": "Copernicus DEM licence; attribution required"
+    },
+    "rivers": {
+      "name": "OpenStreetMap waterway=river (Overpass API)",
+      "license": "ODbL 1.0"
+    },
+    "glofas": {
+      "name": "Open-Meteo Flood API (Copernicus GloFAS v4)",
+      "license": "CC BY 4.0"
+    },
+    "gfd": {
+      "name": "Global Flood Database V1 (Udupi 2005, 2009)",
+      "license": "CC BY-NC 4.0"
+    }
+  },
+  "files": {
+    "cells.json": {
+      "bytes": 125134,
+      "sha256": "57a0a9c3b0510b9cd04d4cb4629f17f52cb4b79f11960bf6e22a04c8096c4954"
+    }
+  }
+}
