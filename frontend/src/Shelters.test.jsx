@@ -62,7 +62,7 @@ function adminFetch(){fetch.mockImplementation((url,options={})=>{
 })}
 async function login(){await screen.findByRole('button',{name:'Sign in'});fireEvent.change(screen.getByLabelText('Username'),{target:{value:'test-admin'}});fireEvent.change(screen.getByLabelText('Password'),{target:{value:'ISOLATED TEST PASSWORD ONLY'}});fireEvent.click(screen.getByRole('button',{name:'Sign in'}));await screen.findByText(/Signed in as test-admin/)}
 it('separate admin login protects Pending creation, CSRF and logout',async()=>{
- adminFetch();render(<AdminShelters />);await login();await waitFor(()=>expect(screen.getByRole('button',{name:'Save shelter assignment'}).disabled).toBe(false));expect(screen.getByText(/DEMONSTRATION ONLY — isolated database/)).toBeTruthy()
+ adminFetch();render(<AdminShelters />);await login();fireEvent.click(screen.getByRole('button',{name:'Create new shelter'}));await waitFor(()=>expect(screen.getByRole('button',{name:'Save shelter assignment'}).disabled).toBe(false));expect(screen.getByText(/DEMONSTRATION ONLY — isolated database/)).toBeTruthy()
  for(const [label,value] of [['Facility name','DEMONSTRATION ONLY fixture'],['Facility address','Not a shelter'],['Shelter district','nic:udupi.nic.in'],['Maximum capacity','10'],['Current occupancy','2']])fireEvent.change(screen.getByLabelText(label),{target:{value}})
  expect(screen.getByLabelText('Shelter status').disabled).toBe(true);fireEvent.submit(screen.getByRole('form',{name:'Shelter assignment form'}));await screen.findByText(/Assignment saved/)
  const [,options]=fetch.mock.calls.find(([u,o])=>u==='/api/admin/shelters'&&o.method==='POST');const body=JSON.parse(options.body)
@@ -74,7 +74,7 @@ it('failed login clears the password and displays a generic error',async()=>{
 })
 
 it('malformed district contract stays an explicit error rather than crashing or enabling assignment',async()=>{
- adminFetch();const normal=fetch.getMockImplementation();fetch.mockImplementation((url,options)=>url==='/api/locations/districts'?reply({districts:[]}):normal(url,options));render(<AdminShelters />);await login();await screen.findByText('Location directory or shelter response unavailable');expect(screen.getByRole('button',{name:'Save shelter assignment'}).disabled).toBe(true)
+ adminFetch();const normal=fetch.getMockImplementation();fetch.mockImplementation((url,options)=>url==='/api/locations/districts'?reply({districts:[]}):normal(url,options));render(<AdminShelters />);await login();await screen.findByText('Location directory or shelter response unavailable');fireEvent.click(screen.getByRole('button',{name:'Create new shelter'}));expect(screen.getByRole('button',{name:'Save shelter assignment'}).disabled).toBe(true)
 })
 
 it.each([{kind:'network',accuracy_m:null},{kind:'gps',accuracy_m:1200,gps_timestamp:Date.now()},{kind:'gps',accuracy_m:40,gps_timestamp:0}])('does not send an uncertain/stale weather point as the routing origin',async properties=>{
@@ -104,7 +104,7 @@ it('"Use my location" passes a timestamped GPS point to the app and never guesse
 it('a map click fills district, empty name and address from the place lookup, never overwriting typed text',async()=>{
  const place={status:'available',district:{name:'Udupi',aliases:['Udupi'],source:'IMD district boundary (map service)'},name:{value:'TEST FIXTURE hall',source:'OpenStreetMap'},address:{value:'TEST Road, Manipal, Udupi, Karnataka 576101',source:'OpenStreetMap'},messages:[],attribution:'Place and address suggestion: © OpenStreetMap contributors, ODbL 1.0 (via Nominatim).'}
  adminFetch();const base=fetch.getMockImplementation();fetch.mockImplementation((url,options={})=>String(url).startsWith('/api/admin/place')?reply(place):base(url,options))
- render(<AdminShelters />);await login();await waitFor(()=>expect(screen.getByRole('button',{name:'Save shelter assignment'}).disabled).toBe(false))
+ render(<AdminShelters />);await login();fireEvent.click(screen.getByRole('button',{name:'Create new shelter'}));await waitFor(()=>expect(screen.getByRole('button',{name:'Save shelter assignment'}).disabled).toBe(false))
  fireEvent.change(screen.getByLabelText('Facility address'),{target:{value:'Typed by admin'}})
  const select=globalThis.__adminMapSelect;expect(typeof select).toBe('function');await act(async()=>{select({latitude:13.35,longitude:74.78})})
  await screen.findByText(/From the map point/)

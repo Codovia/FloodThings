@@ -3025,3 +3025,11 @@ Aug 2019 downstream 4 districts (`Bagalkot`, `Yadgir`, `Raichur`, `Kalaburagi`):
 - **Fix:** `mapBasemap.js` changes map only after four failed tiles in a row, or when a load brings no tile at all. A failed provider may be tried again after one minute by the next map opened. Within one map there is still no retry. `docs/MAP_TILE_POLICY.md` updated.
 - **Verification:** frontend `345 passed` on a clean copy holding only this change. Simulated in the running app: one lost tile kept the street map; a tab stuck by the old rule recovered; a full outage showed the backup map and the street map returned on a refresh after a minute. Six map-related browser spec files: `31 passed, 1 failed, 2 skipped`. The failure was the admin shelter form, which another session was editing during the run; that test then passed 8 of 8.
 - **Limit:** after an outage the street map returns on a refresh or page change, not by itself. Not deployed.
+
+
+## 2026-12-22 — Admin: the shelter form opens in view instead of below the list
+
+- **Cause:** the create/edit form sat under the whole shelter list, so Edit jumped far down the page and the map scrolled away.
+- **Change:** Edit, Re-verify, Create new shelter, or a click on the map now shows the form in place of the list, beside the map, in four tabs (Place, Capacity, Status, Notes). On laptops Save stays in view. Save opens the tab holding a missing field; "Back to list" asks before losing unsaved changes; save and error messages appear beside Save. Fields, verification rules and the API are unchanged.
+- **Verification:** production build and bundle budget passed (`109.13 kB` / `150 kB`). Frontend unit tests, run in two halves: `345 passed, 2 failed`; the two failures were timeouts on an overloaded computer and both files passed when re-run (`9 passed`). Admin, shelter and notification browser tests `6 passed, 2 skipped` (need a disposable database), including Save fully visible on every tab at 1366x768. Checked with simulated data at 1366x768 and 390x844.
+- **Limits:** `mvp-e2e.spec.js` was updated for the new tabs but not run (needs a disposable database). Phones still scroll, and the map is below the form there. The backend did not change and its tests were not re-run. Not deployed.

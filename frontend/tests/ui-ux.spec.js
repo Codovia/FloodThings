@@ -112,7 +112,10 @@ test('administrator sections and exact preview stay explicit without a send',asy
   return route.fulfill({contentType:'application/json',body:JSON.stringify(data)})
  })
  await page.setViewportSize({width:1366,height:768});await page.goto('/admin')
- for(const label of ['1. Facility identity and entrance','2. Capacity, facilities and contact','3. Availability and independent verification','4. Restrictions and internal notes'])await expect(page.getByRole('group',{name:label,exact:true})).toBeVisible()
+ await page.getByRole('button',{name:'Create new shelter'}).click()
+ for(const [tab,label] of [['1. Place','1. Facility identity and entrance'],['2. Capacity','2. Capacity, facilities and contact'],['3. Status','3. Availability and independent verification'],['4. Notes','4. Restrictions and internal notes']]){
+  await page.getByRole('tab',{name:tab}).click();await expect(page.getByRole('group',{name:label,exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Save shelter assignment'})).toBeInViewport({ratio:1})
+ }
  await page.screenshot({path:output+'after-admin-shelter-fixture.png',fullPage:true})
  await page.getByRole('button',{name:'Telegram notifications',exact:true}).click()
  await page.getByLabel('Telegram destination',{exact:true}).selectOption('demo-only')

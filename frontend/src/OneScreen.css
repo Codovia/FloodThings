@@ -509,3 +509,28 @@ html[data-fit=scroll] .bottom-nav{position:sticky;bottom:0;z-index:1000}
 .page-shelters .osm-fallback-meta{font-size:.74rem}
 /* Phones: the list shows the numbers only; what each one is for is in the Help tab. */
 @media (max-width:1099px){ .page-shelters .panel-list .official-help li span{display:none} }
+
+/* Admin shelter form: replaces the list beside the map, one short tab at a time, Save always in view. */
+.page-admin .admin-management,.page-admin .admin-information,.page-admin .admin-information .shelter-form{overflow:visible}
+.page-admin .admin-information .shelter-form{display:flex;flex-direction:column;gap:8px;padding:12px 16px}
+.page-admin .admin-information .shelter-form .screen-tabs-wrap{flex:0 0 auto}
+.page-admin .admin-information .shelter-form .admin-section-head{flex-wrap:nowrap}
+.page-admin .admin-information .shelter-form .admin-section-head h2{font-size:1.05rem;min-width:0;overflow-wrap:anywhere}
+.page-admin .admin-information .shelter-form .admin-section-head button{flex-shrink:0;min-height:36px;margin:0;padding:5px 12px;font-size:.8125rem}
+.page-admin .admin-information .shelter-form .form-section{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:0;padding:8px 12px}
+.page-admin .admin-information .shelter-form .form-section>:is(p,fieldset,.wide,.admin-place-lookup,label:has(textarea),label:has(input[type=checkbox])){grid-column:1/-1}
+.page-admin .admin-information .shelter-form .form-section>p:not(.admin-entrance-status){font-size:.8125rem;line-height:1.4}
+.page-admin .admin-information .shelter-form :is(label,.admin-entrance-status){font-size:.875rem;gap:3px}
+.page-admin .admin-information .shelter-form :is(input,select,textarea){padding:7px 9px}
+.page-admin .admin-information .shelter-form textarea{height:56px;resize:vertical}
+.page-admin .admin-information .shelter-form fieldset fieldset{gap:6px;margin:0;padding:6px 10px}
+.page-admin .admin-information .shelter-form label:has(input[type=checkbox]){min-height:30px;padding:3px 0}
+.page-admin .admin-information .shelter-form .form-section>label{align-content:end}
+.page-admin .admin-information .shelter-form .form-section>label[for]{align-self:center}
+.page-admin .admin-information .shelter-form>button{margin:0}
+@media (min-width:1100px){
+ /* body is its own scroll box by default, which stops Save from sticking to the window. */
+ html[data-fit=scroll] body:has(.page-admin){overflow:visible}
+ .page-admin .admin-information .shelter-form>button{position:sticky;bottom:0;z-index:2}
+ .page-admin .admin-entrance-panel .shelter-map{height:clamp(240px,calc(100dvh - 450px),420px)}
+}
