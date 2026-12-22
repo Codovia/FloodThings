@@ -1,4 +1,4 @@
-// One-way provider chain: self-hosted Karnataka raster (z6-z12) -> OSM (never retried) -> inline SVG outline.
+// One-way provider chain: OSM (never retried) -> self-hosted Karnataka raster (z6-z12) -> inline SVG outline.
 import './leafletHiddenMaps.js'
 
 export const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -51,20 +51,7 @@ export function addBasemap(leaflet, map, onUnavailable, setting = import.meta.en
   const storage = options?.storage ?? safeSessionStorage()
   const selfHosted = resolveSelfHosted(setting, options)
   const providers = []
-  if (selfHosted?.url && !isDemoted(storage, 'self_hosted')) {
-    providers.push({
-      id: 'self_hosted',
-      url: selfHosted.url,
-      tileOptions: {
-        minZoom: 6,
-        maxZoom: 12,
-        bounds: KARNATAKA_BOUNDS,
-        attribution: selfHosted.attribution || 'Karnataka basemap',
-        updateWhenIdle: true,
-        keepBuffer: 1,
-      },
-    })
-  }
+  // OpenStreetMap first: a real geographic map. Own flat tiles are the fallback.
   if (!isDemoted(storage, 'osm')) {
     providers.push({
       id: 'osm',
@@ -80,7 +67,22 @@ export function addBasemap(leaflet, map, onUnavailable, setting = import.meta.en
       },
     })
   }
-
+  if (selfHosted?.url && !isDemoted(storage, 'self_hosted')) {
+    providers.push({
+      id: 'self_hosted',
+      url: selfHosted.url,
+      tileOptions: {
+        // Small maps must zoom below 6 to fit the whole state, so z6 tiles are scaled down there.
+        minZoom: 4,
+        minNativeZoom: 6,
+        maxZoom: 12,
+        bounds: KARNATAKA_BOUNDS,
+        attribution: selfHosted.attribution || 'Karnataka basemap',
+        updateWhenIdle: true,
+        keepBuffer: 1,
+      },
+    })
+  }
   let unavailableNotified = false
   function notifyUnavailable() {
     if (unavailableNotified) return

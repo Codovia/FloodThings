@@ -14,7 +14,7 @@ export default function ShelterMap({points=[],route=null,origin=null,onSelect=nu
   const boundsRef=useRef(navigationBounds)
   choose.current=onSelect;inspect.current=onInspect;boundsRef.current=navigationBounds
   useEffect(()=>{
-    const view=L.map(container.current,{scrollWheelZoom:false,zoomSnap:0.25}).setView([15.1,76.1],6)
+    const view=L.map(container.current,{scrollWheelZoom:true,zoomSnap:0.25}).setView([15.1,76.1],6)
     // Open on Karnataka rather than a fixed southern-India view; selections and bounds refine it later.
     view.fitBounds(L.geoJSON(boundary).getBounds(),{padding:[10,10],maxZoom:7,animate:false})
     map.current=view;layers.current=L.layerGroup().addTo(view)

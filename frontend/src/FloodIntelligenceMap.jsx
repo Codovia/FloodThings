@@ -107,7 +107,7 @@ function IntelligenceGeography({district,outline,history,shelters,risk,official,
  const districtRef=useRef(district)
  select.current=onPoint;detail.current=onFeature;floodSelect.current=onFloodCell;districtRef.current=district
  useEffect(()=>{
-  const view=L.map(element.current,{scrollWheelZoom:false,zoomControl:false,zoomSnap:0.25}).setView([15.1,76.1],6);map.current=view
+  const view=L.map(element.current,{scrollWheelZoom:true,zoomControl:false,zoomSnap:0.25}).setView([15.1,76.1],6);map.current=view
   L.control?.zoom?.({position:'bottomright'}).addTo(view)
   addBasemap(L, view, () => setTileError(true))
   const pane=view.createPane?.('riskZones');if(pane)pane.style.zIndex=350
@@ -132,13 +132,16 @@ function IntelligenceGeography({district,outline,history,shelters,risk,official,
    const half=(floodGrid.cell_size_degrees||0.25)/2
    for(const cell of floodGrid.cells){
     const lvlKey=(cell.level||'unavailable').toLowerCase()
+    // Shade only a current chance: above Low with rain now or a high river. Unknown stays visible.
+    const t=cell.terms||{}
+    const shown=lvlKey==='unavailable'||(lvlKey!=='low'&&(t.R24+t.R72+t.A>0||t.V>=3))
     const rect=L.rectangle([[cell.lat-half,cell.lon-half],[cell.lat+half,cell.lon+half]],{
      color:lvlKey==='unavailable'?'#6e7781':'#2c3e50',
      weight:0.6,
-     opacity:0.45,
+     opacity:shown?0.45:0,
      dashArray:lvlKey==='unavailable'?'3 3':null,
      fillColor:LEVEL_COLORS[lvlKey]||LEVEL_COLORS.unavailable,
-     fillOpacity:FLOOD_FILL[lvlKey]??0.2,
+     fillOpacity:shown?FLOOD_FILL[lvlKey]??0.2:0,
      bubblingMouseEvents:false,
     })
     const tip=document.createElement('span')
@@ -276,7 +279,7 @@ export default function FloodIntelligenceMap({point,onPoint,navigate,selectedDis
  const legendBlock=(
   <div className="intelligence-legend" aria-label="Map legend">
    {layers.official&&<div className="risk-legend" aria-label="Official IMD warning legend"><strong>IMD today</strong>{['red','orange','yellow','green'].map(l=><span key={l} style={{'--swatch':OFFICIAL_COLOURS[l]}}>{levelName(l)}</span>)}</div>}
-   {layers.floodGrid&&<div className="risk-legend" aria-label="Flood risk 3 days legend"><strong>Flood Day {floodDay}</strong>{['low','moderate','high','severe','unavailable'].map(l=><span key={l} style={{'--swatch':LEVEL_COLORS[l]}}>{LEVEL_NAMES[l]}</span>)}<span className="muted">{STRINGS.floodMap.resolutionNote}</span></div>}
+   {layers.floodGrid&&<div className="risk-legend" aria-label="Flood risk 3 days legend"><strong>Flood Day {floodDay}</strong>{['moderate','high','severe','unavailable'].map(l=><span key={l} style={{'--swatch':LEVEL_COLORS[l]}}>{LEVEL_NAMES[l]}</span>)}<span className="muted">no colour = no current chance · {STRINGS.floodMap.resolutionNote}</span></div>}
    {layers.risk&&<div className="risk-legend zones" aria-label="Rain risk legend"><strong>Rain risk 24 h</strong>{['moderate','high','severe','unavailable'].map(l=><span key={l} style={{'--swatch':LEVEL_COLORS[l]}}>{LEVEL_NAMES[l]}</span>)}<span className="muted">clear = Low</span></div>}
    {layers.rivers&&<div className="risk-legend rivers" aria-label="River flood forecast legend"><strong>Rivers 7 days</strong>{['low','moderate','high','severe'].map(l=><span key={l} style={{'--swatch':LEVEL_COLORS[l]}}>{LEVEL_NAMES[l]}</span>)}<span className="legend-ai-ring">red ring = AI flags a flood</span></div>}
    <div className="risk-legend other">{layers.history&&<span className="legend-water">Past flood</span>}{layers.shelters&&<span className="legend-shelter">Verified shelter</span>}<span className="legend-point">Your checked place</span></div>

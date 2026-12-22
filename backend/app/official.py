@@ -7,6 +7,7 @@ missing data never means "no warning".
 """
 import asyncio
 import hashlib
+import html
 import logging
 import ssl
 import json
@@ -344,8 +345,19 @@ def parse_cap(raw):
                                    if text(g, 'cap:valueName') == 'LGD District Code']}
 
 
+# SACHET serves the Karnataka feed as a web page (seen 22 Dec 2026); only its own alert links are read.
+HTML_ALERT = re.compile(r'<a href="(https://sachet\.ndma\.gov\.in/cap_public_website/FetchXMLFile\?identifier=\d+)">([^<]*)</a>')
+
+
 def rss_items(raw):
-    root = safe_xml(raw)
+    try:
+        root = safe_xml(raw)
+    except OfficialUnavailable:
+        items = [{'link': link, 'title': html.unescape(title).strip(), 'author': ''}
+                 for link, title in HTML_ALERT.findall(raw.decode('utf-8', 'replace'))]
+        if not items:  # An unrecognised page is a failure, never "no alerts".
+            raise
+        return items
     items = []
     for item in root.iter('item'):
         link = (item.findtext('link') or '').strip()

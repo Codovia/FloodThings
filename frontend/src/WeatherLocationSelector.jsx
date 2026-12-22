@@ -24,7 +24,7 @@ export function WeatherPointMap({ point, onSelect, navigationBounds, historical 
   select.current = onSelect
 
   useEffect(() => {
-    const view = L.map(container.current, { scrollWheelZoom: false }).setView([15.1, 76.1], 6)
+    const view = L.map(container.current, { scrollWheelZoom: true }).setView([15.1, 76.1], 6)
     map.current = view
     addBasemap(L, view, () => setTileError(true))
     view.on('click', event => {

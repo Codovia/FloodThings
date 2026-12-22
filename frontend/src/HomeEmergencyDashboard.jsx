@@ -46,7 +46,8 @@ export default function HomeEmergencyDashboard({ point, district, districtId, se
   const rainAssessment = session.freshness === 'fresh' && weather ? assessNext24Rainfall(weather, now) : null
   const rainfall = rainAssessment?.status === 'available' ? rainAssessment : null
   const gpsCoverage = useGpsCoverage(point)
-  const shouldRenderMap = mapOpen || (!wide && tab === 'map')
+  // Laptops always show the map beside the cards; phones load it when the Map tab is opened.
+  const shouldRenderMap = mapOpen || wide || tab === 'map'
   const placeLookup = usePlaceLookup(point)
   const quality = point?.kind === 'gps' ? locationQuality(point.accuracy_m) : null
   const gpsNotice = gpsCoverage === 'outside' ? 'Your location is outside Karnataka.' : ['uncertain', 'unknown'].includes(gpsCoverage) ? 'State-boundary coverage and district association are unconfirmed for this GPS point.' : null
@@ -60,6 +61,8 @@ export default function HomeEmergencyDashboard({ point, district, districtId, se
       ? 'Place you selected. Location access is optional.'
       : !point && districtId
         ? STRINGS.home.districtScopeSub
+        : !point && location.status === 'manual'
+          ? STRINGS.home.chooseDistrictSub
         : location.message
   return <div className={'home-emergency-dashboard home-viewport-fit' + (tab === 'map' ? ' tab-map' : '')}>
     <section className="home-location-bar" aria-label="Home location selection">
@@ -71,14 +74,9 @@ export default function HomeEmergencyDashboard({ point, district, districtId, se
         {session.error && <p role="alert">{session.error}</p>}
       </div>}
       <div className="home-location-actions">
-        {!point && !districtId ? (
-          <DistrictChooser onChooseDistrict={chooseDistrict} onLocate={location.request} locating={location.status === 'requesting'} />
-        ) : (
-          <>
-            <button className="locate-button" onClick={location.request} disabled={location.status === 'requesting'} aria-busy={location.status === 'requesting'}>{location.status !== 'requesting' ? STRINGS.home.useMyLocation : Number.isFinite(location.progress) ? `±${location.progress} m, improving…` : STRINGS.home.locating}</button>
-            {districtId && !point && <button type="button" className="secondary" onClick={() => chooseDistrict(null)}>{STRINGS.home.changeDistrict}</button>}
-          </>
-        )}
+        <button className="locate-button" onClick={location.request} disabled={location.status === 'requesting'} aria-busy={location.status === 'requesting'}>{location.status !== 'requesting' ? STRINGS.home.useMyLocation : Number.isFinite(location.progress) ? `±${location.progress} m, improving…` : STRINGS.home.locating}</button>
+        {/* A located point has no confirmed district, so none is shown as chosen; picking one leaves the point view. */}
+        <DistrictChooser value={(point ? point.district_id : districtId) || ''} onChooseDistrict={d => { if (point) choosePoint(null); chooseDistrict(d) }} />
         <LocationDirectorySelector onChoose={choosePoint} onDistrict={chooseDistrict} selectedDistrictId={districtId} collapseOnChoose />
       </div>
     </section>
@@ -100,7 +98,7 @@ export default function HomeEmergencyDashboard({ point, district, districtId, se
           </Popup></p></section> },
         !wide && point && { id: 'weather', label: 'Weather', content: <WeatherStrip point={point} session={session} /> },
         { id: 'risk', label: 'Risk', content: <RiskAreaDashboard area={area} risk={risk} point={point} kind={kind} onKind={setKind} onFocus={c => { setFocus(c); setTab('map'); setMapOpen(true) }} /> },
-        { id: 'map', label: 'Map', content: shouldRenderMap ? <Suspense fallback={<section className="home-map-stage workspace-map" aria-label={STRINGS.home.mapRegionLabel} aria-busy="true"><p role="status" className="muted">{STRINGS.home.loadingMap}</p></section>}><HomeFloodMap fitViewport point={point} navigate={navigate} onReportHere={onReportHere} area={area.data} kind={kind} onKind={setKind} focus={focus} onChoose={choosePoint} districts={districts.data} userDistrict={official.data?.imd?.imd_name || null} /></Suspense> : <section className="home-map-stage workspace-map home-map-placeholder" aria-label={STRINGS.home.mapRegionLabel}><div className="home-map-toolbar"><div className="home-map-heading"><h2>{STRINGS.home.mapHeading}</h2><PageLink to="/flood-map" navigate={navigate}>{STRINGS.home.fullFloodMap}</PageLink></div></div><div className="home-map-deferred"><p>{STRINGS.home.mapDeferredBody}</p><button type="button" onClick={() => setMapOpen(true)}>{STRINGS.home.showMap}</button></div></section> },
+        { id: 'map', label: 'Map', content: shouldRenderMap ? <Suspense fallback={<section className="home-map-stage workspace-map" aria-label={STRINGS.home.mapRegionLabel} aria-busy="true"><p role="status" className="muted">{STRINGS.home.loadingMap}</p></section>}><HomeFloodMap fitViewport point={point} navigate={navigate} onReportHere={onReportHere} area={area.data} kind={kind} onKind={setKind} focus={focus} onChoose={choosePoint} districts={districts.data} userDistrict={official.data?.imd?.imd_name || null} statewide={!districtId} /></Suspense> : null },
       ]} />
     </div>
   </div>

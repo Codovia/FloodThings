@@ -31,28 +31,28 @@ const memoryStorage = () => {
 }
 const SELF_HOSTED = { url: '/tiles/karnataka/{z}/{x}/{y}.png', attribution: 'Self-hosted Karnataka raster' }
 
-it('uses self-hosted Karnataka raster first (z6-z12 + Karnataka bounds) without requesting OSM', () => {
+it('mounts the OpenStreetMap geographic map first, without requesting the fallback raster', () => {
   const tile = { addTo: vi.fn().mockReturnThis(), on: vi.fn() }, L = { tileLayer: vi.fn(() => tile) }, map = { removeLayer: vi.fn() }, notice = vi.fn(), storage = memoryStorage()
   addBasemap(L, map, notice, 'osm', { selfHosted: SELF_HOSTED, storage })
   expect(L.tileLayer).toHaveBeenCalledTimes(1)
-  expect(L.tileLayer.mock.calls[0][0]).toBe(SELF_HOSTED.url)
-  expect(L.tileLayer.mock.calls[0][1]).toMatchObject({ minZoom: 6, maxZoom: 12, attribution: SELF_HOSTED.attribution })
-  expect(L.tileLayer.mock.calls[0][1].bounds).toBeDefined()
+  expect(L.tileLayer.mock.calls[0][0]).toBe(OSM_URL)
   expect(notice).not.toHaveBeenCalled()
 })
 
-it('demotes self-hosted then OSM one-way on tileerror without ever retrying either provider', () => {
+it('demotes OSM then self-hosted one-way on tileerror without ever retrying either provider', () => {
   const handlers = [], tiles = [], L = { tileLayer: vi.fn(() => { const t = { addTo: vi.fn().mockReturnThis(), on: vi.fn((ev, fn) => { if (ev === 'tileerror') handlers.push(fn) }) }; tiles.push(t); return t }) }, map = { removeLayer: vi.fn() }, notice = vi.fn(), storage = memoryStorage()
   addBasemap(L, map, notice, 'osm', { selfHosted: SELF_HOSTED, storage })
   handlers[0](); handlers[0]()
   expect(map.removeLayer).toHaveBeenCalledExactlyOnceWith(tiles[0])
-  expect(storage.getItem('floodpulse.basemap.demoted.self_hosted')).toBe('1')
+  expect(storage.getItem('floodpulse.basemap.demoted.osm')).toBe('1')
   expect(L.tileLayer).toHaveBeenCalledTimes(2)
-  expect(L.tileLayer.mock.calls[1][0]).toBe(OSM_URL)
+  expect(L.tileLayer.mock.calls[1][0]).toBe(SELF_HOSTED.url)
+  expect(L.tileLayer.mock.calls[1][1]).toMatchObject({ minZoom: 4, minNativeZoom: 6, maxZoom: 12, attribution: SELF_HOSTED.attribution })
+  expect(L.tileLayer.mock.calls[1][1].bounds).toBeDefined()
   handlers[1](); handlers[1]()
   expect(map.removeLayer).toHaveBeenCalledTimes(2)
   expect(map.removeLayer).toHaveBeenLastCalledWith(tiles[1])
-  expect(storage.getItem('floodpulse.basemap.demoted.osm')).toBe('1')
+  expect(storage.getItem('floodpulse.basemap.demoted.self_hosted')).toBe('1')
   expect(notice).toHaveBeenCalledTimes(1)
   expect(L.tileLayer).toHaveBeenCalledTimes(2)
 })
@@ -73,10 +73,11 @@ it('single OSM tileerror writes floodpulse.basemap.demoted.osm to session storag
   expect(notice).toHaveBeenCalledTimes(1)
 })
 
-it('default chain setting mounts same-origin /api/tiles/karnataka/{z}/{x}/{y}.png first', () => {
+it('default chain falls back to same-origin /api/tiles/karnataka/{z}/{x}/{y}.png when OSM is demoted', () => {
   const tile = { addTo: vi.fn().mockReturnThis(), on: vi.fn() }, L = { tileLayer: vi.fn(() => tile) }, map = { removeLayer: vi.fn() }, notice = vi.fn(), storage = memoryStorage()
+  storage.setItem('floodpulse.basemap.demoted.osm', '1')
   addBasemap(L, map, notice, 'chain', { storage })
   expect(L.tileLayer).toHaveBeenCalledTimes(1)
   expect(L.tileLayer.mock.calls[0][0]).toBe('/api/tiles/karnataka/{z}/{x}/{y}.png')
-  expect(L.tileLayer.mock.calls[0][1]).toMatchObject({ minZoom: 6, maxZoom: 12 })
+  expect(L.tileLayer.mock.calls[0][1]).toMatchObject({ minZoom: 4, minNativeZoom: 6, maxZoom: 12 })
 })

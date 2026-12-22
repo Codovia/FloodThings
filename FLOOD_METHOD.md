@@ -118,3 +118,10 @@ Open-Meteo returns `null` for historical `river_discharge_member01..50` ensemble
 | Global Flood Database V1 (Udupi 2005, 2009) | Historical flood overlap (`H` term; frozen, no new dependencies) | CC BY-NC 4.0 (non-commercial) |
 | OpenStreetMap (Overpass API) | `waterway=river` proximity fallback & dissolved ADM2 zone outlines | ODbL 1.0 |
 | FloodPulse moderated citizen reports | Optional `H` term (only `APPROVED` reports, 72 h) | Private moderated evidence; counts only |
+
+## Display and trigger rules (22 December 2026)
+
+- **Point and nearby risk:** ground height and past floods never raise the level by themselves. A level above Low needs
+  rain (24 h forecast, past 5 days or hourly peak), a high river or an approved report.
+- **Statewide map:** scores and the backtest are unchanged. A cell is shaded only when it is above Low and has rain
+  points now or a river at or above 90% of its 2-year level. Unavailable cells are still shown.

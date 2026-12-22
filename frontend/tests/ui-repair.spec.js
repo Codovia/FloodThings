@@ -35,7 +35,6 @@ test('total tile failure renders inline SVG Karnataka outline and never re-reque
  await page.route('**/api/tiles/**',route=>route.abort())
  await page.route('**/tiles/**',route=>route.abort())
  await page.goto('/')
- await page.getByRole('button',{name:'Show map'}).click()
  await expect(page.getByText(/Background tiles are unavailable/)).toBeVisible()
  await expect(page.locator('.karnataka-outline')).toBeVisible()
  const afterHome=osmRequests

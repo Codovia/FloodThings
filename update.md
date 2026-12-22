@@ -2838,3 +2838,153 @@ Verification on branch `fix/history-files-devreqs-admin-test`:
 - Playwright 82 passed, 8 skipped, **0 failed** (was 81/8/1).
 
 Not done: deploying to the server (manual release procedure, `docs/RELEASE_PROCEDURE.md`). After deployment, check that `/api/flood-map/historical` returns 200 and that the risk history factor is no longer `no_data` in Udupi.
+
+
+## 2026-12-07 — Regional rainfall thresholds (IMD 1995–2024 climatology) and terrain shape in the risk index
+
+**Request:** Replace uniform statewide rainfall and `<10 m` elevation cutoffs in the experimental risk index with region- and terrain-aware thresholds across Karnataka so that high-rainfall steep Western Ghats escarpments (e.g. Agumbe) and flat coastal lowlands or semi-arid interior basins (e.g. Udupi, Kalaburagi) are not scored identically under the same rainfall.
+
+**Implementation:**
+... [truncated for diff preview]
+- `scripts/build_karnataka_rain_climatology.py` downloads and byte/SHA-256 validates 30 years (`1995–2024`) of official IMD Pune `0.25°` daily gauge-based gridded rainfall (`https://www.imdpune.gov.in/cmpg/Griddata/rainfall.php`) to gitignored `data/tmp/imd_rain_025/` and writes `data/reference/karnataka_rain_climatology_v1/climatology.json` (669 land nodes in `11.0°–19.0°N, 73.5°–79.0°E` with `≥25` valid years of `≥95%` daily coverage; method-of-moments Gumbel `rl2_1d`, `rl5_1d`, `rl10_1d`, `rl2_5d`, `rl5_5d`, and `mean_annual_mm`). Raw `.grd` files are not redistributed.
+- `backend/app/regional_thresholds.py` provides bilinear land-renormalised lookup (`RainClimatology`), floored local rainfall thresholds (`rain24_thresholds`: `max(15.6, 0.25·rl2_1d)`, `max(35, 0.5·rl2_1d)`, `max(50, rl2_1d)`, `max(64.5, rl5_1d)`; `rain5d_thresholds`: `max(50, 0.5·rl2_5d)`, `max(100, rl2_5d)`), and `terrain_metrics` over a `3×3` `±0.01°` Copernicus GLO-90 stencil (Horn slope, Topographic Position Index, `+1` coastal lowland `<10 m` or flat `<30 m` adjacent to `<10 m` floodplain with slope `<2°`, `+1` local hollow `TPI ≤ -5 m` with slope `<3°`, and `−1` steep ground `≥5°`, total risk score floored at `0`).
+- `backend/app/risk.py` applies local thresholds in `/api/risk`, `/api/risk/area`, and `/api/risk/grid` (with clean fallback to statewide IMD categories if climatology is unavailable), applies 3×3 terrain shape in point and area assessments, and exposes `thresholds` metadata and `rain_regime`.
+- Updated `frontend/src/RiskPanel.jsx`, `frontend/src/HowItWorks.jsx`, `docs/ARCHITECTURE.md`, `docs/REGIONAL_THRESHOLDS.md`, `docs/research/DATA_SOURCE_REGISTER.md`, and `scripts/compare_regional_thresholds.py`.
+
+**Acceptance and test verification (live vs fixture distinguished):**
+- **Climatology coverage & ordering (`scripts/compare_regional_thresholds.py` on committed IMD 1995–2024 JSON):** `256/256` Karnataka grid cells non-null; climate-zone `rl2_1d` gradient verified (`min(Agumbe 154.4, Udupi 167.4) > Madikeri 85.5 > Bengaluru 66.9 > Kalaburagi 60.3 > Ballari 53.3 mm`) and `rl5_1d` / `rl2_5d` verified (`Agumbe 223.0 / 501.0 > Udupi 207.6 / 492.5 > Kalaburagi 82.5 / 108.9 mm`). Under `100 mm / 24 h + 150 mm / 5 d` with real Copernicus GLO-90 stencils, flood risk separates into Agumbe `1 (low)`, Udupi `3 (moderate)`, and Kalaburagi `7 (severe)`.
+- **Unit & integration tests (isolated fixtures + committed JSON):** `pytest backend/tests tests -q -k 'not test_real_training_reproduction_chronological_split_and_actual_metrics'` → **799 passed, 1 deselected** (including 28 passed across `test_risk.py` and `test_regional_thresholds.py`).
+- **Frontend tests & production build:** `cd frontend && npm test && npm run build` → **37 files / 330 passed**, Vite build clean.
+- **Disposable-DB Playwright E2E (`verify_mvp_e2e.py` with `tests/risk-features.spec.js`):** **3 passed** (live Home point risk + `1366×768` zero-overflow `"Why?"` dialog `"About"` tab, 256-cell Flood Map risk grid, authenticated draft-only `/api/admin/risk/suggestions`, and labelled fixture shelter route). Pre-existing unedited `mvp-e2e.spec.js` (expects removed `/weather` heading) and `reports.spec.js` (predates `CitizenReport` tab layout) were not modified out of scope.
+- **Live provider check (`RiskService.point` against Open-Meteo Forecast, GloFAS Flood, and Elevation APIs on 2026-12-07):** Agumbe `(13.50, 75.09)` → `658 m, slope 5.8°, relief +62.5 m, terrain −1 pt`, `flood low (0)`; Udupi `(13.34, 74.74)` → `27 m, slope 0.4°, relief +11.6 m, coastal lowland +1 pt`, `flood low (1)`; Kalaburagi `(17.33, 76.83)` → `456 m, slope 0.5°, relief −10.4 m, local hollow +1 pt`, `flood low (1)`.
+
+**Limitations:** Live Open-Meteo numerical forecasts are compared against gauge-based IMD `0.25°` (~28 km) daily climatology without forecast-to-gauge bias correction; narrow Western Ghats orographic gradients are smoothed at `0.25°`; `±0.01°` (~1.1 km) GLO-90 stencils do not resolve street-level drains; steep-slope `−1 pt` reflects lower surface ponding only and does not assess landslide or flash-runoff hazard; the index remains experimental and never a calibrated flood probability or official warning.
+
+
+## 2026-12-20 — Phase 0 Discovery Audit and Outreach Drafts
+
+**Scope:** Read-only repository discovery (`DISCOVERY.md`) and institutional outreach drafts (`docs/outreach/KSNDMC_DATA_REQUEST_DRAFT.md`, `docs/outreach/IMD_API_REGISTRATION_NOTE.md`) prior to WS1–WS9; zero application code modified.
+
+**Verification & Evidence (HEAD `24e2186`, isolated/local tests vs live checks):**
+- **Backend & launcher pytest (isolated offline fixtures):** `backend/.venv/bin/python -B -m pytest backend/tests tests -q -k 'not test_real_training_reproduction_chronological_split_and_actual_metrics'` → **799 passed, 1 deselected**, 1 Starlette/httpx deprecation warning (`177.30 s`).
+- **Frontend Vitest & Vite build:** `cd frontend && npm test && npm run build` → **37 files / 330 passed** (`84.94 s`), clean production build (`index-*.js` `815.42 kB` / `272.43 kB` gzip; `index-*.css` `144.00 kB` / `29.95 kB` gzip). Noted pre-existing React DOM-nesting warning in `PublicShelters` (`<Popup>` inside `<p className="shelter-limits">`) and pre-existing contract bug in `frontend/index.html:7` (`"safe routes"`).
+- **Secrets audit:** Zero hardcoded credentials/tokens/default passwords across tracked files, `git log --all`, and `frontend/dist/`. Local untracked `./.env` exists (gitignored, not read).
+- **Live site / hosting check:** `dig +short floodpulse-smvitm.duckdns.org` → `16.176.0.72` (`ec2-16-176-0-72.ap-southeast-2.compute.amazonaws.com.`). `curl -sI` timed out (15 s) and Chrome DevTools remote debugging was unavailable; live HTTPS and browser inspection remain unverified, while D1–D5 were code-verified at HEAD `24e2186`. Static IP status requires AWS Console confirmation before IMD API registration.
+- **Audit reconciliation:** Documented discrepancies between the prompt's §2 baseline and HEAD `24e2186` (pure SPA without SSR, zero background jobs, IMD 1995–2024 Gumbel regional thresholds and 3×3 GLO-90 Horn slope/TPI already live in `risk.py`, FABDEM absent, GFD `CC BY-NC 4.0` active, existing policy conflicts with `docs/MAP_TILE_POLICY.md` and `locations.py:31`).
+
+
+## 2026-12-20 — Task 0 (CI + text-first Home under 150 kB) and Task 1a (basemap policy & tests)
+
+**Scope:**
+- **Task 0 (`60481dc`, `5618a7b`):** Lazy-loaded all 8 non-home routes and `WeatherLocationSelector` (extracted `defaultPoint.js`), moved `karnatakaHomeBoundary.json` (81.81 kB gzip) to dynamic import in `homeGeographyCore.js`, moved `leafletHiddenMaps.js` import into `mapBasemap.js`, deferred `HomeFloodMap` on `/` behind a text-first placeholder (`Show map` button / `Map` tab) with centralized strings in `frontend/src/strings.js`, added `frontend/scripts/check-bundle-budget.mjs` (`150 kB` gzip gate), and added `.github/workflows/ci.yml`.
+- **Task 1a (`e085d02`):** Updated `docs/MAP_TILE_POLICY.md` for one-way fallback (`self-hosted Karnataka raster z6–z12 → OSM (never retried, session-demoted on first tileerror) → inline SVG district outline`), added 4 `it.fails` tests to `frontend/src/mapBasemap.test.jsx`, and added 1 `test.fixme` Playwright test to `frontend/tests/ui-repair.spec.js` (no basemap runtime behavior changed yet).
+
+**Verification & Evidence:**
+- **Local frontend:** `cd frontend && npm test && npm run build && npm run check:bundle` → `37 files / 330 passed` (and `src/mapBasemap.test.jsx`: `4 passed | 4 expected fail (8)`), clean Vite build, Home initial payload `302.85 kB → 106.32 kB` gzip locally (`106.52 kB` gzip in CI; budget `150 kB`).
+- **Clean-checkout backend (`git archive HEAD`):** `795 passed, 3 skipped, 2 deselected` (`96.91 s`; `test_real_training_reproduction_chronological_split_and_actual_metrics` and `test_saved_model_sources_features_and_holdout_without_refitting` deselected in CI because `data/raw` and `data/working` are gitignored).
+- **GitHub Actions CI (`floodpulse-v2`):**
+  - `5618a7b`: Run `50594755368` (`success`, `frontend` 23s, `backend` 90s).
+  - `e085d02`: Run `50595293399` (`success`, `frontend` 36s, `backend` 92s, `Bundle budget: 106.52 kB gzip / budget 150 kB`).
+- **CI failure proofs (temporary `ci-proof/*` branches, deleted locally and remotely):**
+  - `ci-proof/broken-test`: Run `50594979830` (`failure` at `Run npm test`).
+  - `ci-proof/bloated-bundle`: Run `50594991067` (`Run npm test` & `Run npm run build` passed; `Run npm run check:bundle` failed at `408.79 kB gzip / budget 150 kB`).
+
+
+## 2026-12-20 — Task 1b–1g (WS1) and Task 2a (udupi_drainage_gis_v1 audit gate)
+
+**Scope:**
+- **Task 1b (`6e5e0d4`):** Two-tier district/point scope without invented coordinates (`representative_point` remains `None`). Added 31-district `NIC_TO_IMD`, `imd_district_by_key`, `imd_nowcast_by_key`, and `scope` in `backend/app/official.py`; added `district_id` filter + `scope` in `backend/app/shelters.py`; added `karnatakaDistricts.js`, `districtStorage.js`, `DistrictChooser.jsx`, `DistrictChooser.test.jsx`; removed auto-GPS on mount & IP fallback in `useHomeGeolocation.js`.
+- **Task 1c (`bc1fe72`):** Enforced Karnataka bbox `(11.31, 18.45, 74.05, 78.59)` on client (`karnatakaBbox.js`, `useHomeGeolocation.js`, `useWeatherSession.js`, `useRisk.js`, `App.jsx`, `HomeFloodMap.jsx`, `WeatherLocationSelector.jsx`, `RiskPanel.jsx`) and server (`/api/weather` returns HTTP 400 structured `outside_coverage` JSON with `next_action: 'choose_district'`). Demoted IP check to preselect only a chooser option inside Karnataka bbox. Replaced dead-end outside copy with actionable copy. Added `D1Acceptance.test.jsx` and `test_weather_rejects_outside_karnataka_with_structured_outside_coverage`.
+- **Task 1d (`23d98e7`):** Built `data/reference/karnataka_districts_adm2_v1/` (30 simplified ODbL 1.0 polygons, `121,775 B`) + `frontend/src/data/karnatakaDistrictOutlines.json` via `scripts/build_karnataka_districts_adm2.py`. Added `backend/app/basemap_tiles.py` (`/api/tiles/karnataka/{z}/{x}/{y}.png`, cached in memory + `FLOODPULSE_RISK_CACHE_DIR` only, exempted from rate limit in `rate_limit.py`). Implemented one-way chain with `sessionStorage` demotion in `mapBasemap.js`, inline SVG fallback `KarnatakaOutlineSvg.jsx` across all 4 maps, converted 4 `it.fails` → `it` in `mapBasemap.test.jsx`, added `MapResilience.test.jsx`, updated `ui-repair.spec.js`, `MAP_TILE_POLICY.md`, and `PrivacyTerms.jsx`.
+- **Task 1e (`a23997d`):** Conditionally unmounted `WeatherLocationSelector` and `PublicShelters` on off-route views (`/privacy`, `/model-performance`, `/how-it-works`, `/flood-map`) instead of hiding via CSS. Fixed `frontend/index.html:7` meta description (`"safe routes"` → `"administrator-verified shelters with unverified route guidance"`). Fixed React DOM-nesting warning in `PublicShelters.jsx` (`<p className="shelter-limits">` → `<div className="shelter-limits">`). Removed unused route booleans in `App.jsx`.
+- **Task 1f (`e3dd83d`):** Added `PageDisclaimer.jsx` (`data-testid="page-disclaimer"`, single DOM text node using `strings.js`, no `.footer-long`/`.footer-short` duplicate spans) replacing the `<footer>` in `App.jsx`. Removed repeated `"not an official warning"` page-level boilerplate from `RiskAreaDashboard.jsx`, `RiskPanel.jsx`, `HomeFloodMap.jsx`, `FloodIntelligenceMap.jsx`, and `ModelPerformance.jsx` while preserving all inline `Experimental`, `Rule-based`, and `Modelled` provenance labels and keeping `/privacy` Terms and route-safety notices intact. Added `PageDisclaimer.test.jsx`.
+- **Task 1g (`e03db35`):** Fetched `1,894` unverified OSM emergency facilities across **31/31** Karnataka districts (`police: 374`, `fire_station: 63`, `health_centre: 1,451`, `district_control_room: 6` — 1 DC residence entry excluded and script filter tightened) via `scripts/build_osm_emergency_facilities.py` (Overpass `maps.mail.ru` + `lz4.overpass-api.de`, `ODbL 1.0`, SHA-256 `manifest.json`). Added `backend/app/osm_facilities.py` (`GET /api/shelters/osm-fallback`, point & district scopes, `unverified: true`, `verified_shelter: false`), mounted before `shelters_router`, with `backend/tests/test_osm_facilities.py`. Expanded `OfficialHelp.jsx` to 4 contacts (`112`, `080-1070`, `1077`, `108`) with unique `useId()` heading IDs; rendered `<OfficialHelp prominent />` and unverified OSM facilities directly in the `Shelters` list tab on all viewports when empty.
+- **Task 2a (read-only audit gate — no Task 2b code written):** Audited `data/processed/udupi_drainage_gis_v1/`:
+  - **Coverage:** 3 km × 3 km pilot window (`EPSG:32643`, `471150–474150 E`, `1473450–1476450 N`) around Udupi town node `245620117` — NOT statewide, NOT an official municipal boundary.
+  - **Contents:** `COPERNICUS/DEM/GLO30_2024_1` DSM (`elevation.tif`: 100×100 px, 30 m, 3.30–43.47 m above EGM2008; free licence with attribution/liability notice — commercial use permitted; **DSM, not bare-earth**); Horn 3×3 `slope.tif` (100×100 px, 30 m, 0.013°–13.520°); `ESA/WorldCover/v200` 2021 `land_cover.tif` (300×300 px, 10 m, CC BY 4.0); `mapped_drains.geojson` (**0 mapped OSM `drain`/`ditch` features**, 43 B, `status: no_mapped_features`, ODbL 1.0).
+  - **Gap:** Not a drainage-asset dataset; no Wang & Liu depression fill, D8 flow accumulation, HAND, SoilGrids clay fraction, road density, or report KDE. Task 2b scope does not shrink; only GLO-30 `2024_1` choice/attribution and Horn 3×3 slope method are reusable.
+
+**Verification & Evidence:**
+- **Backend pytest (isolated offline fixtures):** `804 passed, 2 deselected` (`147.84 s`; 1 Starlette/httpx warning).
+- **Frontend Vitest + Vite build + bundle gate:** `41 passed (41)` test files, `341 passed (341)` tests (`76.02 s`), clean build, **Home initial payload: `108.31 kB` gzip / budget `150 kB`**.
+- **Remote push verified:** `e03db35e2b568dfaedf56bea1701c727ea253229` == `origin/floodpulse-v2` (CI run `50603127381`: `completed success`).
+
+
+## 2026-12-21 — Whole-Karnataka flood-risk screening grid: Tasks 1, 2, 3, and 6 (stopped at §10 backtest gate)
+
+**Scope:** Re-scoped from the cancelled drainage pilot to statewide ~28 km (0.25°) flood-risk screening across Karnataka's 4 rainfall regimes (`flood_grid_v1`). Existing 6-river AI model and Gumbel return levels (`rl2_1d`, `rl5_1d`, `rl10_1d`, `rl2_5d`, `rl5_5d`) preserved unchanged.
+- **Task 1 (`bdd2d1a`):** Added `backend/app/zones.py` (all 31 unique districts: `3 coastal + 4 malnad + 13 north_interior + 11 south_maidan`, alias/typo/NIC/ADM2 cell resolvers), `scripts/build_karnataka_zones.py`, `data/reference/karnataka_zones_v1/{zones.json,manifest.json}` (30-year IMD 1995–2024 wet-day `≥ 1.0 mm` percentiles), `backend/tests/test_zones.py`, and a new **Rainfall zones** tab in `frontend/src/HowItWorks.jsx` (+ `strings.js`, `HowItWorks.test.jsx`).
+- **Task 2 (`9888874`):** Extended `backend/app/regional_thresholds.py` with `ZoneThresholds`, `imd_official_category` (display-only IMD layer), and `score_zone_rainfall` (`R24`, `R72`, `A` zone percentiles), plus `backend/tests/test_zone_thresholds.py`.
+- **Task 3 (`c689318`):** Added `backend/app/flood_grid.py` (`flood_grid_v1`, 6-term breakdown `R24/R72/A/T/V/H`, `river_confidence`, explicit `unavailable` on missing rain/terrain, zero drainage terms), `scripts/build_flood_grid_static.py`, `data/reference/karnataka_flood_grid_static_v1/{cells.json,manifest.json}` (`256/256` terrain, `158/256` OSM `waterway=river` ≤5 km, `75/256` GloFAS `rl2 >= 20 m³/s`, `3/256` GFD), and `backend/tests/test_flood_grid.py`.
+- **Task 6 (`df49301`):** Added `scripts/backtest_flood_grid.py`, `data/reference/karnataka_flood_grid_backtest_v1/{backtest_results.json,manifest.json}`, and `backend/tests/test_flood_grid_backtest.py`.
+
+**Zone 30-year IMD percentiles (1995–2024, wet days ≥ 1.0 mm):**
+- `coastal` (`25` nodes): mean annual `3,179.3 mm`, SW share `0.853`, 1d P50/P90/P95/P99 `12.4 / 57.8 / 80.8 / 135.2 mm`, 3d P90/P95/P99 `140.3 / 197.8 / 323.8 mm`, 5d P90/P95/P99 `214.7 / 300.7 / 485.6 mm`
+- `malnad` (`36` nodes): mean annual `1,553.8 mm`, SW share `0.744`, 1d `7.1 / 33.9 / 50.6 / 95.8 mm`, 3d `65.6 / 104.1 / 221.1 mm`, 5d `93.1 / 149.5 / 330.7 mm`
+- `north_interior` (`118` nodes): mean annual `684.1 mm`, SW share `0.683`, 1d `5.2 / 23.6 / 33.9 / 61.0 mm`, 3d `39.4 / 55.0 / 96.2 mm`, 5d `52.6 / 72.1 / 123.1 mm`
+- `south_maidan` (`74` nodes): mean annual `794.9 mm`, SW share `0.521`, 1d `5.5 / 24.6 / 35.2 / 61.7 mm`, 3d `41.1 / 57.4 / 97.4 mm`, 5d `54.7 / 75.4 / 125.4 mm`
+
+**Backtest results (primary forward window, High or Severe):**
+
+| Event | Date | Affected / Unaffected cells | Full Index Hit | Full Index FP | Rain-Only Hit | Rain-Only FP | Δ Hit |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Aug 2018 Kodagu & Hassan | 2018-08-16 | 15 / 241 | 4/15 (26.7%) | 15/241 (6.2%) | 1/15 (6.7%) | 1/241 (0.4%) | +20.0% |
+| Aug 2019 North Karnataka | 2019-08-08 | 58 / 198 | 10/58 (17.2%) | 61/198 (30.8%) | 6/58 (10.3%) | 28/198 (14.1%) | +6.9% |
+| Sep 2022 Bengaluru Urban | 2022-09-05 | 3 / 253 | 2/3 (66.7%) | 3/253 (1.2%) | 0/3 (0.0%) | 0/253 (0.0%) | +66.7% |
+
+**Verification & Evidence:**
+- **Backend pytest:** `815 passed, 2 deselected, 1 warning in 147.88s`.
+- **Frontend Vitest + Vite build + bundle gate:** `42 passed (42)` files, `342 passed (342)` tests (`78.86s`), clean build, **Home initial payload: `109.01 kB` gzip / budget `150 kB`**.
+- **Remote push verified:** `df49301f974a3f54ea8399bcaf1919cfc687f5d5` == `origin/floodpulse-v2` (CI run `50855005629`: `completed success` — `backend` and `frontend` both passed).
+
+
+## 2026-12-22 — Whole-Karnataka flood-risk screening grid v2: V-term patch, Backtest v2, Tasks 4, 5, and 7
+
+**Scope:** Completed the `flood_grid_v2` V-term replacement patch, retrospective backtest re-run, statewide & cell API, 3-day 256-cell map layer & toggleable zone boundaries, `FLOOD_METHOD.md` documentation, and JUnit CI annotations on `origin/floodpulse-v2`. Existing 6-river AI model and Gumbel return levels (`rl2_1d`, `rl5_1d`, `rl10_1d`, `rl2_5d`, `rl5_5d`) remain untouched.
+- **V-term patch (`1558505`):** Replaced `V` tiers in `backend/app/flood_grid.py` (`METHOD_VERSION = "flood_grid_v2"`, `MAX_SCORE = 15`: `5: Q > rl5`, `4: Q > rl2`, `3: Q >= 0.9 * rl2`, `2: GloFAS cell present, Q < 0.9 * rl2`, `1: no GloFAS cell; OSM river <= 5 km` with `river_confidence: "low"`, `0: no river influence`). Rescaled bands to `0–3 Low · 4–6 Moderate · 7–9 High · 10–15 Severe`. Updated `backend/tests/test_flood_grid.py` asserting `T(2) + V(5) + H(1) = 8` clears `High` with zero rain and 80 mm `coastal` Low vs `north_interior` Moderate.
+- **Backtest v2 (`efa197b`):** Updated `scripts/backtest_flood_grid.py`, `data/reference/karnataka_flood_grid_backtest_v1/{backtest_results.json,manifest.json}`, and `backend/tests/test_flood_grid_backtest.py` with both `pre_patch_v1` and `flood_grid_v2` alongside `rainfall_only_baseline`. Outside-mask flagged cells are explicitly labelled `"not verified as true negatives"` (citing only documented August 2019 reports for Uttara Kannada and Dakshina Kannada from `points.json`).
+- **Task 4 — Statewide & Cell API (`a21f0f0`):** Added `backend/app/flood_risk_api.py` (`GET /api/flood-risk/v1/statewide?day=1|2|3`, `GET /api/flood-risk/v1/cell?lat=&lon=&day=`, `GET /FLOOD_METHOD.md`, per-`(day, zone)` 1-hour TTL cache, sliding-window `HourlyRequestBudget`, Karnataka bbox `outside_coverage` gate returning HTTP `400`), mounted in `backend/app/main.py`, and added `backend/tests/test_flood_risk_api.py`. Measured live Open-Meteo latency: **cold `1,510 ms`**, **warm `0.21 ms`**, `256/256` available (`6` forecast + `4` flood requests).
+- **Task 5 — Map & UI (`a52e958`):** Generated `frontend/src/data/karnatakaZoneBoundaries.json` (`36,549 B`, 4 dissolved zone polygons) via `scripts/build_karnataka_zone_boundaries.py`. Added `"Flood risk · next 3 days"` 256-cell layer (`L.rectangle`), `Day 1 / Day 2 / Day 3` selector, click-to-open 6-term `"Why?"` breakdown showing `zone`, `thresholds_used`, and `river_confidence`, toggleable labelled 4-zone boundary overlay, and `"~28 km areas — not your street."` resolution label in `frontend/src/FloodIntelligenceMap.jsx` (+ `strings.js`, `RiskPanel.css`, `FloodGridMap.test.jsx`).
+- **Task 7 — Documentation (`716da08`):** Added `FLOOD_METHOD.md` (`10,994 B`) covering all 4 zones, `wet_days_ge_1.0_mm` percentile rationale, `flood_grid_v2` terms/bands, static coverage (`256/256` terrain, `158/256` OSM river ≤5 km, `75/256` GloFAS `rl2 >= 20 m³/s`, `3/256` GFD), `v1` vs `v2` vs rain-only backtest tables, GloFAS deterministic `null`-member limitation, sources/licences, and verbatim limitation paragraph. Added `COPY FLOOD_METHOD.md FLOOD_METHOD.md` to `Dockerfile` and updated `/how-it-works` and `/model-performance`.
+- **CI annotations (`b4df68e`):** Updated `.github/workflows/ci.yml` to add `--tb=short --junitxml=/tmp/pytest.xml` and an `if: failure()` `Emit pytest failure annotations` step after run `50872224256` (`716da08`) hit a transient backend runner failure that did not reproduce in a clean local clone.
+
+**Backtest v1 vs v2 vs Rainfall-Only Baseline (High or Severe):**
+
+| Event | Date | Affected / Outside mask | `v1` Hit | `v2` Hit | Δ Hit (`v2−v1`) | `v1` Outside Flagged* | `v2` Outside Flagged* | Rain-Only Hit |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Aug 2018 Kodagu & Hassan | 2018-08-16 | 15 / 241 | 4/15 (26.7%) | **5/15 (33.3%)** | +6.7% | 15/241 (6.2%) | 22/241 (9.1%) | 1/15 (6.7%) |
+| Aug 2019 North Karnataka | 2019-08-08 | 58 / 198 | 10/58 (17.2%) | **15/58 (25.9%)** | +8.6% | 61/198 (30.8%) | 65/198 (32.8%) | 6/58 (10.3%) |
+| Sep 2022 Bengaluru Urban | 2022-09-05 | 3 / 253 | 2/3 (66.7%) | **2/3 (66.7%)** | +0.0% | 3/253 (1.2%) | 7/253 (2.8%) | 0/3 (0.0%) |
+
+Aug 2019 downstream 4 districts (`Bagalkot`, `Yadgir`, `Raichur`, `Kalaburagi`): `0/40` (`v1`) → **`3/40`** (`v2`: `Bagalkot 0/9`, `Yadgir 2/9`, `Raichur 1/10`, `Kalaburagi 0/12`; `Belagavi 10/18 → 12/18`). `*` Outside-mask flagged cells are `"not verified as true negatives"`.
+
+**Verification & Evidence:**
+- **Backend pytest (clean `git clone` with `TZ=UTC`, `CI=true`, no `DATABASE_URL`):** `818 passed, 2 deselected, 1 warning in 110.25s`.
+- **Frontend Vitest + Vite build + bundle gate:** `43/43` files, `342/342` tests passed (`93.71s`), clean build, **Home initial payload: `109.45 kB` gzip / budget `150 kB`**.
+- **Docker smoke build:** `docker build -t floodpulse-check .` + `import app.main` → `app loads` (image removed after check).
+- **Local Playwright E2E:** `GET /FLOOD_METHOD.md` → `200` (`10,994` bytes), district chooser on first run (`true`), `0` console/page errors; screenshot saved to `flood_grid_v2_local_verified.png`.
+- **Remote push & CI verified:** `b4df68e3b44693a7a21a8615b3340a8f0c7ad836` == `origin/floodpulse-v2` (CI run `51001850389`: `backend` job `157456601662` **success**, `frontend` job `157456601160` **success**).
+- **Production deployment (`https://floodpulse-smvitm.duckdns.org`):** **Blocked / unverified** pending approval to merge `floodpulse-v2` → `main` (`docs/RELEASE_PROCEDURE.md`) and Lightsail SSH `.pem` key for `ubuntu@16.176.0.72` (or manual server execution of `cd ~/floodpulse/deploy && ./backup.sh && git pull --ff-only && ./setup.sh`).
+
+
+## 2026-12-22 — Home map cut off Karnataka on short windows
+
+**Acceptance:** on the Home Map tab, "Show Karnataka" shows the whole state and the legend does not cover the attribution.
+- **Cause:** the self-hosted tile layer set `minZoom: 6`, which also set the map's minimum zoom. A map box about 195 px tall cannot fit Karnataka at zoom 6.
+- **Fix:** `mapBasemap.js` uses `minZoom: 4` with `minNativeZoom: 6`; `HomeFloodMap.jsx` adds `zoomSnap: 0.25` and bottom padding; the legend sits above the attribution.
+- **Verification:** the basemap test failed before the fix; 342 frontend tests and the production build passed; checked in the running local app (live tiles, not fixtures).
+- **Limitation:** the Home map box is still small on short windows. Not deployed.
+- **Log repair:** the uncommitted copy of this file had lost the sections from 13 to 28 October; history was restored from `HEAD` and the December entries kept.
+
+
+## 2026-12-22 — Geographic map, chosen place on the map, live warnings, current-only risk, one Home layout
+
+- **Basemap:** OpenStreetMap is now first and the self-hosted Karnataka raster is the fallback (owner request; reverses the Task 1a/1d order, see `docs/MAP_TILE_POLICY.md`). Privacy text updated. Mouse-wheel zoom is on for the public maps.
+- **Chosen place:** the Home map frames and names the chosen district and labels the chosen point.
+- **NDMA SACHET:** the Karnataka feed is served as an HTML page, which failed as "invalid XML". `official.py` now reads only SACHET's own alert links from that page; a page without them stays "unavailable". Live check: 10 messages read, 0 active.
+- **IMD:** the latest Karnataka bulletin at the source is 20 December, so it is still reported as not current. A current nowcast now shows even when the bulletin is stale.
+- **Risk:** in the point and nearby index, ground shape and past floods no longer raise a level without rain, a high river or an approved report. The Flood Map shades a 3-day cell only when it is above Low with rain points or a river at 90% of its 2-year level; statewide scores and the backtest are unchanged.
+- **Home:** one layout with a permanent district dropdown; the map is always shown on laptops and still loads on request on phones.
+- **Verification:** backend `821 passed, 1 deselected`; frontend `343 passed`; production build and bundle budget passed (`108.74 kB` / `150 kB`); checked in the running local app.
+- **Known failures:** the Playwright suite fails 56 tests on the untouched `b4df68e`. A run partway through this work had 55 failures, none new. The full suite was not re-run on the final code; `ui-repair.spec.js` was, with the same 3 failures as before.
+- Not deployed.

@@ -33,14 +33,14 @@ describe('Karnataka district list & chooser', () => {
     expect(readStoredDistrict()).toBeNull()
   })
 
-  it('filters 31 districts by search and keeps Use my location secondary', () => {
-    const onChoose = vi.fn(), onLocate = vi.fn()
-    render(<DistrictChooser onChooseDistrict={onChoose} onLocate={onLocate} />)
-    const search = screen.getByRole('searchbox', { name: /Search Karnataka districts/i })
-    fireEvent.change(search, { target: { value: 'Kodagu' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Kodagu' }))
-    expect(onChoose).toHaveBeenCalledWith({ id: 'nic:kodagu.nic.in', name: 'Kodagu' })
-    fireEvent.click(screen.getByRole('button', { name: 'Use my location' }))
-    expect(onLocate).toHaveBeenCalledTimes(1)
+  it('shows the current district and reports a new choice or a return to all Karnataka', () => {
+    const onChoose = vi.fn()
+    render(<DistrictChooser value="nic:udupi.nic.in" onChooseDistrict={onChoose} />)
+    const select = screen.getByRole('combobox', { name: 'Choose Karnataka district' })
+    expect(select.value).toBe('nic:udupi.nic.in')
+    fireEvent.change(select, { target: { value: 'nic:kodagu.nic.in' } })
+    expect(onChoose).toHaveBeenLastCalledWith({ id: 'nic:kodagu.nic.in', name: 'Kodagu' })
+    fireEvent.change(select, { target: { value: '' } })
+    expect(onChoose).toHaveBeenLastCalledWith(null)
   })
 })

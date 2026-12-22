@@ -109,7 +109,8 @@ it('home preview shows the real selectable point map without showing coordinate 
  render(<WeatherLocationSelector compact overview onSelect={vi.fn()}/>);
  expect(screen.getByRole('region',{name:'Weather location selection map'})).toBeTruthy()
  expect(screen.queryByRole('button',{name:'Get point weather'})).toBeNull()
- expect(state.tileLayer.mock.calls[0][0]).toBe('/api/tiles/karnataka/{z}/{x}/{y}.png')
+ expect(state.tileLayer.mock.calls[0][0]).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png')
+ expect(state.tileLayer.mock.calls[0][1].referrerPolicy).toBe('origin')
  act(() => state.tileEvents.tileerror())
- expect(state.tileLayer.mock.calls[1][1].referrerPolicy).toBe('origin')
+ expect(state.tileLayer.mock.calls[1][0]).toBe('/api/tiles/karnataka/{z}/{x}/{y}.png')
 })

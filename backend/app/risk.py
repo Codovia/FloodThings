@@ -49,6 +49,7 @@ POINT_TTL = 30 * 60
 HISTORY_YEARS = (2015, 2024)  # Ten complete years keeps history at ~260 weighted API calls per cell.
 LABEL = 'Experimental risk index — rule-based, not validated against flood outcomes. Not an official warning.'
 RIVER_LABEL = 'Nearest GloFAS model grid cell (~5 km); river identity not verified.'
+TRIGGERS = {'rain24', 'rain5d', 'intensity', 'river', 'reports'}
 LEVELS = ((6, 'severe'), (4, 'high'), (2, 'moderate'), (0, 'low'))
 IMD = ((204.5, 4, 'extremely heavy'), (115.6, 3, 'very heavy'), (64.5, 2, 'heavy'), (15.6, 1, 'moderate'), (0, 0, 'light or none'))
 IMD_URL = 'https://rsmcnewdelhi.imd.gov.in/uploads/archive/8/8_f9822f_heavy%20rainfall%201506.pdf'
@@ -162,7 +163,9 @@ def summarise(factors):
         return {'level': 'unavailable', 'score': None, 'max_score': sum(f['max_points'] for f in factors),
                 'partial': True, 'factors': factors}
     score = max(0, sum(f['points'] for f in factors))
-    return {'level': level(score), 'score': score, 'max_score': sum(f['max_points'] for f in factors),
+    # Low ground and past floods describe a place, not today: they never raise a level without water or a report.
+    triggered = any(f['id'] in TRIGGERS and f['points'] > 0 for f in factors)
+    return {'level': level(score) if triggered else 'low', 'score': score, 'max_score': sum(f['max_points'] for f in factors),
             'partial': any(f['status'] == 'unavailable' for f in factors), 'factors': factors}
 
 

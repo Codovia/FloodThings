@@ -34,13 +34,13 @@ it('requests OSM at most once across sequential map mounts when all tile provide
   const onUnavailable1 = vi.fn()
   const onUnavailable2 = vi.fn()
 
-  // First map mount: self-hosted fails -> OSM fails -> unavailable
+  // First map mount: OSM fails -> own tiles fail -> unavailable
   addBasemap(L, map, onUnavailable1, 'chain')
   expect(L.tileLayer).toHaveBeenCalledTimes(1)
-  handlers[0]() // self_hosted fails -> advances to OSM
+  expect(L.tileLayer.mock.calls[0][0]).toBe(OSM_URL)
+  handlers[0]() // OSM fails -> advances to own tiles
   expect(L.tileLayer).toHaveBeenCalledTimes(2)
-  expect(L.tileLayer.mock.calls[1][0]).toBe(OSM_URL)
-  handlers[1]() // OSM fails -> demoted in sessionStorage, triggers onUnavailable
+  handlers[1]() // own tiles fail -> demoted in sessionStorage, triggers onUnavailable
   expect(onUnavailable1).toHaveBeenCalledTimes(1)
 
   // Second map mount in same session: zero tileLayer calls (neither self-hosted nor OSM retried)

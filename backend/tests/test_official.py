@@ -240,3 +240,12 @@ def test_district_scope_official_warnings_without_coordinates():
         assert 'latitude' not in body and 'longitude' not in body
         assert http.get('/api/official/warnings?district_id=nic:unknown.nic.in').status_code == 404
     asyncio.run(client.aclose())
+
+
+def test_karnataka_feed_served_as_a_web_page_still_lists_alerts_and_never_reads_empty_as_no_alert():
+    link = 'https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1796890884286019'
+    page = (f'<html><head><META charset="UTF-8"></head><body><dd><a href="{link}">Heavy rain &amp; wind</a></dd>'
+            '<br><dd><a href="https://elsewhere.example/FetchXMLFile?identifier=2">no</a></dd></body></html>').encode()
+    assert rss_items(page) == [{'link': link, 'title': 'Heavy rain & wind', 'author': ''}]
+    with pytest.raises(OfficialUnavailable):
+        rss_items(b'<html><body>Request blocked<br></body></html>')
