@@ -3009,3 +3009,11 @@ Aug 2019 downstream 4 districts (`Bagalkot`, `Yadgir`, `Raichur`, `Kalaburagi`):
 - **Report and Shelters:** repeated sentences removed. Privacy consent, emergency numbers and route limits kept.
 - **Verification:** frontend `343 passed`, build and bundle budget passed; the 18 browser spec files that touch these pages gave `62 passed, 7 skipped` (the skipped tests need a disposable database). The two How it works sentences were edited after the browser run; the unit tests and build were re-run on the final code. Checked in the running app at 1366x768 and 390x844.
 - **Limits:** the backend did not change and its tests were not re-run. On a short phone (390x700) the Result tab, and Telegram alerts with a district chosen, need scrolling. Not deployed.
+
+
+## 2026-12-22 — Shelter road route works again (provider moved its address)
+
+- **Cause:** OpenRouteService removed `api.openrouteservice.org` on 24 November 2026 ([announcement](https://ask.openrouteservice.org/t/url-api-openrouteservice-org-removed/8189)). Every in-app route failed with "Routing provider unavailable".
+- **Fix:** `routing.py` uses `api.heigit.org/openrouteservice`; the same key works. The routing test now checks the full address, not only the path.
+- **Verification:** backend `821 passed, 1 deselected`. In the running app at 1366x768 and 390x844, live walking routes to the open Udupi shelter were drawn from "Show walking route on map" and "Get directions"; the Google route also loaded (checked at 1366x768, it takes several seconds).
+- **Limits:** driving routes were not tried. The deployed site still has the old address until the next release.

@@ -24,7 +24,7 @@ from .shelter_security import env_limit
 from .risk import inside, load_boundary
 
 router = APIRouter()
-ORS_URL = 'https://api.openrouteservice.org/v2/directions/{profile}/geojson'
+ORS_URL = 'https://api.heigit.org/openrouteservice/v2/directions/{profile}/geojson'
 AVOID_RADIUS_M = 150
 AVOID_HOURS = 72
 MAX_ORIGIN_ACCURACY_M = 1000
