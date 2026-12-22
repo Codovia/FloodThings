@@ -81,7 +81,7 @@ export default function App() {
     {path==='/flood-map'&&<div className="wireframe-workspace">
      <FloodIntelligenceMap point={selectedPoint} onPoint={choosePoint} navigate={navigate} selectedDistrictId={districtId} onDistrictChange={filterDistrict} selectedFeatureId={evidenceFeature} onFeatureChange={setEvidenceFeature}/>
     </div>}
-    {path==='/alerts'&&<AlertSubscription navigate={navigate}/>}
+    {path==='/alerts'&&<AlertSubscription/>}
     {path==='/how-it-works'&&<HowItWorks navigate={navigate}/>}
     {path==='/model-performance'&&<ModelPerformance navigate={navigate}/>}
     {path==='/privacy'&&<PrivacyTerms navigate={navigate}/>}

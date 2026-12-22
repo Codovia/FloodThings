@@ -2999,3 +2999,13 @@ Aug 2019 downstream 4 districts (`Bagalkot`, `Yadgir`, `Raichur`, `Kalaburagi`):
 - **Verification:** the full browser suite ran once, giving `82 passed, 1 failed, 8 skipped` (it was 55 failed on the previous commit). The failure was the test ending during a request; fixed, then that test and two others passed 5 times each. Frontend `343 passed`, build and bundle budget passed, backend `821 passed, 1 deselected`.
 - **Limits:** the 8 skipped tests need a disposable database and were not run. With a location set and no open shelter, Shelters still scrolls on short phones (390x700, 320x720); nothing is hidden. GitHub CI does not run the browser tests.
 - Not deployed.
+
+
+## 2026-12-22 — Four pages simplified for the panel: result first, then how it was obtained
+
+- **Model performance:** 8 tabs became 3 (Result, How we got it, Limits). The totals add up the recorded per-river test counts: AI caught 122 of 212 flood days with 71 false-alarm days; the simple rain rule caught 99 with 89.
+- **Honesty fixes:** the page and How it works now say the rain rule also flagged all 5 documented floods, and that the statewide map rules were improved using the same three floods they are checked on. The rainfall model, which no screen uses, was removed from the page (its card also called six-hourly cases "days"); its API and saved results are unchanged.
+- **Telegram alerts:** one district list with former names replaces the search box plus list; the three steps now also show on phones. Consent, `/stop`, administrator approval and "not government warnings" wording kept.
+- **Report and Shelters:** repeated sentences removed. Privacy consent, emergency numbers and route limits kept.
+- **Verification:** frontend `343 passed`, build and bundle budget passed; the 18 browser spec files that touch these pages gave `62 passed, 7 skipped` (the skipped tests need a disposable database). The two How it works sentences were edited after the browser run; the unit tests and build were re-run on the final code. Checked in the running app at 1366x768 and 390x844.
+- **Limits:** the backend did not change and its tests were not re-run. On a short phone (390x700) the Result tab, and Telegram alerts with a district chosen, need scrolling. Not deployed.

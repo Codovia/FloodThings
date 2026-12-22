@@ -4,8 +4,8 @@ import ScreenTabs from './ScreenTabs.jsx'
 import './HowItWorks.css'
 import './ModelPerformance.css'
 
-// Research view of FloodPulse's two trained models. Every number comes from /api/models/performance, which reads
-// the recorded held-out test results from the model artifacts; nothing here is computed from live data or invented.
+// The result of the river flood model the app uses, how it was obtained, and its limits. River numbers come from
+// /api/models/performance (recorded held-out test results); the totals only add up its per-river counts.
 const pct = v => `${Math.round(v * 100)}%`
 const f2 = v => v.toFixed(2)
 const SERIES = [['model', 'AI model'], ['rain_rule', 'Simple rain rule']]
@@ -21,15 +21,15 @@ export function F1Chart({ rivers }) {
   const x = v => left + v * (width - left - right)
   const bar = (v, y) => { const w = Math.max(x(v) - left, 0), h = 11, r = Math.min(4, w); return `M${left} ${y}h${w - r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 -${r} ${r}h-${w - r}z` }
   return <figure className="mp-chart">
-    <figcaption><span className="mp-legend">{SERIES.map(([k, name]) => <span key={k} className={`mp-key mp-${k}`}>{name}</span>)}</span> F1 score on test years 2016–2021 (higher is better)</figcaption>
+    <figcaption><span className="mp-legend">{SERIES.map(([k, name]) => <span key={k} className={`mp-key mp-${k}`}>{name}</span>)}</span> Score for each river: 1 is perfect, higher is better</figcaption>
     <div className="mp-chart-box">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="F1 score per river: AI model compared with the simple rain rule. The table tab lists the same numbers.">
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={'Score per river, AI model then simple rain rule: ' + rivers.map(r => `${r.river} ${f2(r.model.f1)} and ${f2(r.rain_rule.f1)}`).join('; ')}>
         {[0, .25, .5, .75, 1].map(t => <g key={t}><line x1={x(t)} x2={x(t)} y1={top - 4} y2={height - 20} className="mp-grid" /><text x={x(t)} y={height - 6} className="mp-tick" textAnchor="middle">{t}</text></g>)}
         {rivers.map((r, i) => { const y = top + i * row
           return <g key={r.id} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
             <rect x="0" y={y - 3} width={width} height={row - 2} className="mp-hit" />
             <text x={left - 8} y={y + 10} textAnchor="end" className="mp-label">{r.river}</text>
-            <text x={left - 8} y={y + 22} textAnchor="end" className="mp-sub">{r.served ? r.place : 'rule kept'}</text>
+            <text x={left - 8} y={y + 22} textAnchor="end" className="mp-sub">{r.served ? r.place : 'rain rule used'}</text>
             <path d={bar(r.model.f1, y)} className="mp-bar mp-model" />
             <path d={bar(r.rain_rule.f1, y + 13)} className="mp-bar mp-rain_rule" />
             <text x={x(r.model.f1) + 4} y={y + 9} className="mp-value">{f2(r.model.f1)}</text>
@@ -38,29 +38,16 @@ export function F1Chart({ rivers }) {
       </svg>
       {hover !== null && <div className="mp-tooltip" style={{ top: `${((top + hover * row + row) / height) * 100}%` }} role="status">
         <strong>{rivers[hover].river} at {rivers[hover].place}</strong>
-        {SERIES.map(([k, name]) => <span key={k}><i className={`mp-dot mp-${k}`} />{name}: F1 {f2(rivers[hover][k].f1)} · precision {pct(rivers[hover][k].precision)} · recall {pct(rivers[hover][k].recall)}</span>)}
+        {SERIES.map(([k, name]) => <span key={k}><i className={`mp-dot mp-${k}`} />{name}: score {f2(rivers[hover][k].f1)} · caught {rivers[hover][k].tp} · false alarms {rivers[hover][k].fp}</span>)}
       </div>}
     </div>
   </figure>
 }
 
-function Matrix({ title, m }) {
-  return <div className="mp-matrix" role="group" aria-label={title}>
-    <h4>{title}</h4>
-    <table>
-      <thead><tr><th scope="col"></th><th scope="col">Flood level reached</th><th scope="col">Not reached</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Warned</th><td className="mp-good">{m.tp}<small>hits</small></td><td className="mp-bad">{m.fp}<small>false alarms</small></td></tr>
-        <tr><th scope="row">Not warned</th><td className="mp-bad">{m.fn}<small>missed</small></td><td>{m.tn}<small>correct quiet</small></td></tr>
-      </tbody>
-    </table>
-    <p>Precision {pct(m.precision)} · Recall {pct(m.recall)} · F1 {f2(m.f1)}</p>
-  </div>
-}
+const total = (rivers, who, cell) => rivers.reduce((sum, r) => sum + r[who][cell], 0)
 
 export default function ModelPerformance({ navigate }) {
   const [state, setState] = useState({ status: 'loading', data: null })
-  const [river, setRiver] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     fetch('/api/models/performance', { signal: controller.signal }).then(r => r.ok ? r.json() : Promise.reject(Error()))
@@ -68,78 +55,54 @@ export default function ModelPerformance({ navigate }) {
     return () => controller.abort()
   }, [])
   if (state.status !== 'ready') return <section className="panel"><p role={state.status === 'error' ? 'alert' : 'status'}>{state.status === 'error' ? 'Model results are unavailable right now. Nothing is shown instead of them.' : 'Loading the recorded test results…'}</p></section>
-  const { river_flood: rf, rainfall: rain } = state.data, s = rf.summary, chosen = rf.rivers[river]
-  const floods = rf.rivers.flatMap(r => r.documented_floods.map(f => ({ ...f, river: r.river, place: r.place }))).sort((a, b) => a.date.localeCompare(b.date))
+  const rf = state.data.river_flood, s = rf.summary, rivers = rf.rivers
+  const [caught, missed, alarms, ruleCaught, ruleAlarms] = [['model', 'tp'], ['model', 'fn'], ['model', 'fp'], ['rain_rule', 'tp'], ['rain_rule', 'fp']].map(([who, cell]) => total(rivers, who, cell))
+  const days = caught + missed, train = rf.train_years.join('–'), test = rf.test_years.join('–')
   return <div className="how model-performance">
     <ScreenTabs mode="always" label="Model performance" tabs={[
-      { id: 'summary', label: 'Summary', content: <section className="panel" aria-labelledby="mp-summary">
-        <h2 id="mp-summary">AI river flood model: results on years it never saw</h2>
-        <p>The model predicts whether a river will rise above its 2-year flood level within 3 days, from rain over its upstream catchment. It was trained on {rf.train_years[0]}–{rf.train_years[1]} and tested on {rf.test_years[0]}–{rf.test_years[1]}, which were never used for fitting or for choosing thresholds.</p>
-        <div className="mp-stats">
-          <Stat value={`${s.beat_rain_rule} of ${s.rivers}`} label="rivers where the AI model beat a simple rain rule (F1)" note="The rule is kept where it did not" />
-          <Stat value={`${s.documented_floods_flagged} of ${s.documented_floods}`} label="documented floods in the test years flagged 1–4 days ahead" />
-          <Stat value={`${rain.model.tp} of ${rain.model.tp + rain.model.fn}`} label={`heavy-rain days caught by the rainfall model in ${rain.testing.first_cutoff.slice(0, 4)} (recall ${pct(rain.model.recall)})`} note={`Precision ${pct(rain.model.precision)}: it warns often`} />
+      { id: 'result', label: 'Result', content: <section className="panel" aria-labelledby="mp-result">
+        <h2 id="mp-result">Can AI warn of a river flood 3 days ahead?</h2>
+        <p>We tested the AI model on {test}, years it had never seen, against a simple rain rule ("warn when 3-day rain is above a limit").</p>
+        <div className="mp-result">
+          <div className="mp-stats">
+            <Stat value={`${caught} of ${days}`} label={`flood days caught (${pct(caught / days)})`} note={`Rain rule: ${ruleCaught} (${pct(ruleCaught / days)})`} />
+            <Stat value={alarms} label="false-alarm days" note={`Rain rule: ${ruleAlarms}`} />
+            <Stat value={`${s.beat_rain_rule} of ${s.rivers}`} label="rivers where AI scored better" note="The rain rule is used where it did not" />
+          </div>
+          <F1Chart rivers={rivers} />
         </div>
-        <div className="mp-timeline" aria-label={`Training years ${rf.train_years.join('–')}, test years ${rf.test_years.join('–')}`}>
-          <span className="mp-train">Training {rf.train_years.join('–')}</span><span className="mp-test">Test {rf.test_years.join('–')}</span>
+        <p className="muted">Flood day: the river goes above its 2-year flood level within the next 3 days. The score (F1) combines floods caught and false alarms.</p>
+      </section> },
+      { id: 'method', label: 'How we got it', content: <section className="panel" aria-labelledby="mp-method">
+        <h2 id="mp-method">How we got this result</h2>
+        <ol className="mp-steps">
+          <li><strong>Collect</strong> Daily rain over the land that drains into each river (ERA5), and daily river flow (Copernicus GloFAS), for {s.rivers} Karnataka rivers.</li>
+          <li><strong>Train</strong> A logistic regression model learns from {train} which rain leads to a flood. Its inputs are rain over 1, 3, 5, 10 and 30 days, the wettest area, and the season.</li>
+          <li><strong>Test</strong> The model predicts every day of {test}. These years were not used in training.</li>
+          <li><strong>Compare</strong> The rain rule is tested on the same days. The app uses the AI only on rivers where it scored better.</li>
+        </ol>
+        <div className="mp-timeline" aria-label={`Training years ${train}, test years ${test}`}>
+          <span className="mp-train">Training {train}</span><span className="mp-test">Test {test}</span>
         </div>
-        <p className="muted">Experimental research results. Accuracy is measured against GloFAS modelled river flow, because measured Karnataka gauge data are not available.</p>
       </section> },
-      { id: 'rivers', label: 'River model', content: <section className="panel" aria-labelledby="mp-rivers">
-        <h2 id="mp-rivers">AI model vs a simple rain rule, per river</h2>
-        <F1Chart rivers={rf.rivers} />
-        <p className="muted">F1 combines precision (of the days it warned, how many the river did rise) and recall (of the days the river rose, how many it warned). The rain rule is the best single "3-day catchment rain above X mm" threshold, chosen on the training years.</p>
-      </section> },
-      { id: 'table', label: 'Table', content: <section className="panel" aria-labelledby="mp-table">
-        <h2 id="mp-table">Test results, {rf.test_years.join('–')}</h2>
+      { id: 'limits', label: 'Limits', content: <section className="panel" aria-labelledby="mp-limits">
+        <h2 id="mp-limits">What it cannot do yet</h2>
+        <ul className="how-steps">
+          <li>It missed {missed} of {days} flood days, so it supports official warnings and never replaces them.</li>
+          <li>"Flood" here means high river flow computed by GloFAS. Measured river gauge data for Karnataka were not available to us.</li>
+          <li>All {s.documented_floods} documented floods in the test years were flagged 1–4 days ahead, but the rain rule flagged them too.</li>
+          <li>It covers {s.rivers} rivers only. The rest of the state uses a rule-based risk map, not AI.</li>
+        </ul>
+        <h3>Rule-based risk map, checked on three past floods</h3>
         <div className="how-table"><table>
-          <thead><tr><th>River (place)</th><th>Flood days</th><th>AI model P / R / F1</th><th>Rain rule P / R / F1</th><th>Used live</th></tr></thead>
-          <tbody>{rf.rivers.map(r => <tr key={r.id}><td><strong>{r.river}</strong> ({r.place})</td><td className="num">{r.test.positives} of {r.test.days}</td>
-            {SERIES.map(([k]) => <td key={k} className="num">{pct(r[k].precision)} / {pct(r[k].recall)} / {f2(r[k].f1)}</td>)}<td>{r.served ? 'AI model' : 'Rain rule'}</td></tr>)}</tbody>
-        </table></div>
-      </section> },
-      { id: 'matrix', label: 'Confusion matrix', content: <section className="panel" aria-labelledby="mp-matrix">
-        <h2 id="mp-matrix">What the warnings got right and wrong (test days)</h2>
-        <div className="mp-river-picker" role="group" aria-label="Choose a river">{rf.rivers.map((r, i) => <button key={r.id} type="button" aria-pressed={i === river} onClick={() => setRiver(i)}>{r.river}</button>)}</div>
-        <div className="mp-matrices"><Matrix title={`AI model · ${chosen.river} at ${chosen.place}`} m={chosen.model} /><Matrix title={`Rain rule (3-day rain ≥ ${chosen.rain_rule_3d_mm} mm)`} m={chosen.rain_rule} /></div>
-        <p className="muted">One cell is a day in {rf.test_years.join('–')}. "Correct quiet" days are test days minus the other three cells.</p>
-      </section> },
-      { id: 'floods', label: 'Real floods', content: <section className="panel" aria-labelledby="mp-floods">
-        <h2 id="mp-floods">Documented floods in the test years</h2>
-        <div className="how-table"><table>
-          <thead><tr><th>Date</th><th>River (place)</th><th>AI model warned 1–4 days before</th><th>Rain rule warned</th></tr></thead>
-          <tbody>{floods.map(f => <tr key={f.date + f.river}><td className="num">{f.date}</td><td>{f.river} ({f.place})</td><td>{f.model_flagged ? 'Yes' : 'No'}</td><td>{f.rule_flagged ? 'Yes' : 'No'}</td></tr>)}</tbody>
-        </table></div>
-        <p className="muted">These are the documented floods that fall in the test years at the six river points; Tungabhadra (Hampi) had none.</p>
-      </section> },
-      { id: 'rainfall', label: 'Rainfall model', content: <section className="panel" aria-labelledby="mp-rain">
-        <h2 id="mp-rain">AI heavy-rainfall model ({rain.version})</h2>
-        <p>Predicts whether the next 24 hours will bring at least {rain.target.threshold_mm} mm (IMD "heavy" rain) at {rain.locations.join(' and ')}. Trained on {rain.training.samples} six-hourly cases from {rain.training.first_cutoff.slice(0, 4)}–{rain.training.last_cutoff.slice(0, 4)}, tested on {rain.testing.samples} from {rain.testing.first_cutoff.slice(0, 4)}.</p>
-        <div className="mp-matrices"><Matrix title="AI rainfall model" m={rain.model} /><Matrix title='Baseline: always "no heavy rain"' m={rain.baseline} /></div>
-      </section> },
-      { id: 'method', label: 'Method & limits', content: <section className="panel" aria-labelledby="mp-method">
-        <h2 id="mp-method">Method and limitations</h2>
-        <dl className="how-card">
-          <div><dt>River target</dt><dd>{rf.target}</dd></div>
-          <div><dt>River inputs</dt><dd>Catchment rain over 1, 3, 5, 10 and 30 days, the wettest cell's 3-day rain, and season. No river flow is used as an input.</dd></div>
-          <div><dt>Rain target</dt><dd>{rain.target.definition}</dd></div>
-        </dl>
-        <ul className="how-steps">{[...rf.limitations, ...rain.limitations].map(t => <li key={t}>{t}</li>)}</ul>
-        <p><PageLink to="/how-it-works" navigate={navigate}>How FloodPulse predicts</PageLink> · <PageLink to="/flood-map" navigate={navigate}>River forecasts on the Flood Map</PageLink> · <a href="/FLOOD_METHOD.md" target="_blank" rel="noopener noreferrer">FLOOD_METHOD.md</a></p>
-      </section> },
-      { id: 'statewide-grid', label: 'Statewide grid', content: <section className="panel" aria-labelledby="mp-grid">
-        <h2 id="mp-grid">Statewide flood-risk screening grid (<code>flood_grid_v2</code>)</h2>
-        <p>Rule-based screening index at ~28 km resolution across all 256 Karnataka areas (not a trained AI model and not a flood probability). Backtested against three documented floods using IMD 0.25° gridded rainfall and GloFAS v4 deterministic reanalysis, compared with a rainfall-only baseline (<code>T = V = H = 0</code>):</p>
-        <div className="how-table"><table>
-          <thead><tr><th>Event (date)</th><th>v2 hit rate</th><th>Rain-only hit rate</th><th>Outside-mask flagged*</th></tr></thead>
+          <thead><tr><th>Flood</th><th>Flooded areas it marked High or Severe</th><th>Using rain alone</th></tr></thead>
           <tbody>
-            <tr><td><strong>Aug 2018 Kodagu &amp; Hassan</strong> (2018-08-16)</td><td className="num">5/15 (33.3%)</td><td className="num">1/15 (6.7%)</td><td className="num">22/241 (9.1%)</td></tr>
-            <tr><td><strong>Aug 2019 North Karnataka</strong> (2019-08-08)</td><td className="num">15/58 (25.9%)</td><td className="num">6/58 (10.3%)</td><td className="num">65/198 (32.8%)</td></tr>
-            <tr><td><strong>Sep 2022 Bengaluru Urban</strong> (2022-09-05)</td><td className="num">2/3 (66.7%)</td><td className="num">0/3 (0.0%)</td><td className="num">7/253 (2.8%)</td></tr>
+            <tr><td>Kodagu and Hassan, Aug 2018</td><td className="num">5 of 15</td><td className="num">1 of 15</td></tr>
+            <tr><td>North Karnataka, Aug 2019</td><td className="num">15 of 58</td><td className="num">6 of 58</td></tr>
+            <tr><td>Bengaluru Urban, Sep 2022</td><td className="num">2 of 3</td><td className="num">0 of 3</td></tr>
           </tbody>
         </table></div>
-        <p className="muted">*Flagged cells outside each event's target district list are not verified as true negatives. River term coverage: 75/256 cells have a modelled GloFAS river cell (<code>rl2 ≥ 20 m³/s</code>); 181/256 rely on OSM river proximity or have no river term.</p>
-        <p><a href="/FLOOD_METHOD.md" target="_blank" rel="noopener noreferrer">Read FLOOD_METHOD.md</a> for pre-patch <code>v1</code> vs <code>v2</code> deltas, per-district results, and licences.</p>
+        <p className="muted">The map rules were improved using these same floods, so this is not an independent test. It also marked areas outside the listed districts. <a href="/FLOOD_METHOD.md" target="_blank" rel="noopener noreferrer">Full method</a> · <PageLink to="/how-it-works" navigate={navigate}>How FloodPulse works</PageLink></p>
       </section> },
     ]} />
   </div>
