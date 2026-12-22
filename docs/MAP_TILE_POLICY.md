@@ -135,3 +135,14 @@ OpenStreetMap, then the self-hosted Karnataka raster, then the inline SVG
 outline. This supersedes the Task 1a/1d order above. One-way demotion, visible
 attribution, origin-only referrer and no retries are unchanged. OSMF tiles are
 best-effort and for light use; a larger public launch needs its own provider review.
+
+### Failure handling relaxed (2026-12-22)
+
+One brief network fault left users on the flat raster until the tab was closed.
+This replaces the session-long demotion above:
+
+- A provider that fails is not requested again for 60 seconds. After that, the
+  next map opened (a refresh or page change) may try it again.
+- Up to three lost tiles in a row leave a gap; the fourth moves to the next
+  provider. So does a load that finishes with no tile at all.
+- Within one map there is still no retry and no return to a failed provider.

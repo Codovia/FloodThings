@@ -3017,3 +3017,11 @@ Aug 2019 downstream 4 districts (`Bagalkot`, `Yadgir`, `Raichur`, `Kalaburagi`):
 - **Fix:** `routing.py` uses `api.heigit.org/openrouteservice`; the same key works. The routing test now checks the full address, not only the path.
 - **Verification:** backend `821 passed, 1 deselected`. In the running app at 1366x768 and 390x844, live walking routes to the open Udupi shelter were drawn from "Show walking route on map" and "Get directions"; the Google route also loaded (checked at 1366x768, it takes several seconds).
 - **Limits:** driving routes were not tried. The deployed site still has the old address until the next release.
+
+
+## 2026-12-22 — Street map no longer gets stuck on the plain backup map
+
+- **Cause:** one failed OpenStreetMap tile replaced the whole street map with the flat backup map, and the tab remembered that until it was closed. A brief network fault was enough, and refreshing did not help.
+- **Fix:** `mapBasemap.js` changes map only after four failed tiles in a row, or when a load brings no tile at all. A failed provider may be tried again after one minute by the next map opened. Within one map there is still no retry. `docs/MAP_TILE_POLICY.md` updated.
+- **Verification:** frontend `345 passed` on a clean copy holding only this change. Simulated in the running app: one lost tile kept the street map; a tab stuck by the old rule recovered; a full outage showed the backup map and the street map returned on a refresh after a minute. Six map-related browser spec files: `31 passed, 1 failed, 2 skipped`. The failure was the admin shelter form, which another session was editing during the run; that test then passed 8 of 8.
+- **Limit:** after an outage the street map returns on a refresh or page change, not by itself. Not deployed.

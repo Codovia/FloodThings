@@ -1,4 +1,5 @@
-// One-way provider chain: OSM (never retried) -> self-hosted Karnataka raster (z6-z12) -> inline SVG outline.
+// One-way provider chain within a map: OSM -> self-hosted Karnataka raster (z6-z12) -> inline SVG outline.
+// A failed provider is left alone for a minute, then the next map opened may try it again.
 import './leafletHiddenMaps.js'
 
 export const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -7,6 +8,8 @@ export const BASEMAP_NOTICE = 'Background tiles are unavailable. Geographic over
 export const KARNATAKA_BOUNDS = [[11.31, 74.05], [18.45, 78.59]]
 
 const DEMOTE_PREFIX = 'floodpulse.basemap.demoted.'
+const DEMOTE_MS = 60_000
+const MAX_FAILED_IN_A_ROW = 4
 
 function safeSessionStorage() {
   try {
@@ -18,7 +21,7 @@ function safeSessionStorage() {
 
 function isDemoted(storage, id) {
   try {
-    return storage?.getItem?.(`${DEMOTE_PREFIX}${id}`) === '1'
+    return Date.now() - Number(storage?.getItem?.(`${DEMOTE_PREFIX}${id}`) ?? 0) < DEMOTE_MS
   } catch {
     return false
   }
@@ -26,7 +29,7 @@ function isDemoted(storage, id) {
 
 function markDemoted(storage, id) {
   try {
-    storage?.setItem?.(`${DEMOTE_PREFIX}${id}`, '1')
+    storage?.setItem?.(`${DEMOTE_PREFIX}${id}`, String(Date.now()))
   } catch { /* Storage may be restricted; in-layer guard still prevents retries. */ }
 }
 
@@ -97,14 +100,18 @@ export function addBasemap(leaflet, map, onUnavailable, setting = import.meta.en
     }
     const provider = providers[index]
     const tiles = leaflet.tileLayer(provider.url, provider.tileOptions).addTo(map)
-    let stopped = false
-    tiles.on('tileerror', () => {
+    let stopped = false, loaded = false, failed = 0
+    function fail() {
       if (stopped) return
       stopped = true
       map.removeLayer(tiles)
       markDemoted(storage, provider.id)
       mountAt(index + 1)
-    })
+    }
+    // One lost tile leaves a small gap; it must not replace the whole map.
+    tiles.on('tileload', () => { loaded = true; failed = 0 })
+    tiles.on('tileerror', () => { if (++failed >= MAX_FAILED_IN_A_ROW) fail() })
+    tiles.on('load', () => { if (!loaded) fail() })  // every visible tile finished and none arrived
     return tiles
   }
 

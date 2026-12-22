@@ -22,11 +22,11 @@ it('renders inline SVG Karnataka district outlines with 30 polygons and highligh
   expect(container.querySelectorAll('svg.karnataka-outline path').length).toBe(30)
 })
 
-it('requests OSM at most once across sequential map mounts when all tile providers fail', () => {
+it('does not request a failed provider again on the next map mount when all tile providers fail', () => {
   const handlers = []
   const L = {
     tileLayer: vi.fn(() => {
-      const t = { addTo: vi.fn().mockReturnThis(), on: vi.fn((ev, fn) => { if (ev === 'tileerror') handlers.push(fn) }) }
+      const t = { addTo: vi.fn().mockReturnThis(), on: vi.fn((ev, fn) => { if (ev === 'load') handlers.push(fn) }) }
       return t
     }),
   }
@@ -43,7 +43,7 @@ it('requests OSM at most once across sequential map mounts when all tile provide
   handlers[1]() // own tiles fail -> demoted in sessionStorage, triggers onUnavailable
   expect(onUnavailable1).toHaveBeenCalledTimes(1)
 
-  // Second map mount in same session: zero tileLayer calls (neither self-hosted nor OSM retried)
+  // Second map mount within a minute: zero tileLayer calls (neither self-hosted nor OSM retried)
   addBasemap(L, map, onUnavailable2, 'chain')
   expect(L.tileLayer).toHaveBeenCalledTimes(2)
   expect(onUnavailable2).toHaveBeenCalledTimes(1)

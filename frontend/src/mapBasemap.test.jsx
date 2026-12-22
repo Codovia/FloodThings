@@ -12,7 +12,7 @@ it('uses real origin only, visible attribution and ordinary cached viewport tile
   expect(tile.addTo).toHaveBeenCalledWith(map)
 })
 
-it('one tile failure removes only the background and never retries or changes providers', () => {
+it('a load that brings no tile removes only the background and never retries or changes providers', () => {
   let fail; const tile = { addTo: vi.fn().mockReturnThis(), on: vi.fn((event, fn) => fail = fn) }, L = { tileLayer: vi.fn(() => tile) }, map = { removeLayer: vi.fn() }, notice = vi.fn()
   addBasemap(L, map, notice, 'osm'); fail(); fail()
   expect(map.removeLayer).toHaveBeenCalledExactlyOnceWith(tile); expect(notice).toHaveBeenCalledTimes(1); expect(L.tileLayer).toHaveBeenCalledTimes(1)
@@ -39,12 +39,12 @@ it('mounts the OpenStreetMap geographic map first, without requesting the fallba
   expect(notice).not.toHaveBeenCalled()
 })
 
-it('demotes OSM then self-hosted one-way on tileerror without ever retrying either provider', () => {
-  const handlers = [], tiles = [], L = { tileLayer: vi.fn(() => { const t = { addTo: vi.fn().mockReturnThis(), on: vi.fn((ev, fn) => { if (ev === 'tileerror') handlers.push(fn) }) }; tiles.push(t); return t }) }, map = { removeLayer: vi.fn() }, notice = vi.fn(), storage = memoryStorage()
+it('demotes OSM then self-hosted one-way when no tile arrives, without ever retrying either provider', () => {
+  const handlers = [], tiles = [], L = { tileLayer: vi.fn(() => { const t = { addTo: vi.fn().mockReturnThis(), on: vi.fn((ev, fn) => { if (ev === 'load') handlers.push(fn) }) }; tiles.push(t); return t }) }, map = { removeLayer: vi.fn() }, notice = vi.fn(), storage = memoryStorage()
   addBasemap(L, map, notice, 'osm', { selfHosted: SELF_HOSTED, storage })
   handlers[0](); handlers[0]()
   expect(map.removeLayer).toHaveBeenCalledExactlyOnceWith(tiles[0])
-  expect(storage.getItem('floodpulse.basemap.demoted.osm')).toBe('1')
+  expect(Number(storage.getItem('floodpulse.basemap.demoted.osm'))).toBeGreaterThan(0)
   expect(L.tileLayer).toHaveBeenCalledTimes(2)
   expect(L.tileLayer.mock.calls[1][0]).toBe(SELF_HOSTED.url)
   expect(L.tileLayer.mock.calls[1][1]).toMatchObject({ minZoom: 4, minNativeZoom: 6, maxZoom: 12, attribution: SELF_HOSTED.attribution })
@@ -52,32 +52,51 @@ it('demotes OSM then self-hosted one-way on tileerror without ever retrying eith
   handlers[1](); handlers[1]()
   expect(map.removeLayer).toHaveBeenCalledTimes(2)
   expect(map.removeLayer).toHaveBeenLastCalledWith(tiles[1])
-  expect(storage.getItem('floodpulse.basemap.demoted.self_hosted')).toBe('1')
+  expect(Number(storage.getItem('floodpulse.basemap.demoted.self_hosted'))).toBeGreaterThan(0)
   expect(notice).toHaveBeenCalledTimes(1)
   expect(L.tileLayer).toHaveBeenCalledTimes(2)
 })
 
-it('never requests OSM again in a session where OSM is already demoted', () => {
+it('does not request OSM within a minute of its failure', () => {
   const L = { tileLayer: vi.fn() }, map = { removeLayer: vi.fn() }, notice = vi.fn(), storage = memoryStorage()
-  storage.setItem('floodpulse.basemap.demoted.osm', '1')
+  storage.setItem('floodpulse.basemap.demoted.osm', String(Date.now()))
   expect(addBasemap(L, map, notice, 'osm', { selfHosted: null, storage })).toBeNull()
   expect(L.tileLayer).not.toHaveBeenCalled()
   expect(notice).toHaveBeenCalledTimes(1)
 })
 
-it('single OSM tileerror writes floodpulse.basemap.demoted.osm to session storage', () => {
-  let fail; const tile = { addTo: vi.fn().mockReturnThis(), on: vi.fn((ev, fn) => { if (ev === 'tileerror') fail = fn }) }, L = { tileLayer: vi.fn(() => tile) }, map = { removeLayer: vi.fn() }, notice = vi.fn(), storage = memoryStorage()
+it('an OSM failure writes its time to session storage', () => {
+  let fail; const tile = { addTo: vi.fn().mockReturnThis(), on: vi.fn((ev, fn) => { if (ev === 'load') fail = fn }) }, L = { tileLayer: vi.fn(() => tile) }, map = { removeLayer: vi.fn() }, notice = vi.fn(), storage = memoryStorage()
   addBasemap(L, map, notice, 'osm', { selfHosted: null, storage })
   fail()
-  expect(storage.getItem('floodpulse.basemap.demoted.osm')).toBe('1')
+  expect(Number(storage.getItem('floodpulse.basemap.demoted.osm'))).toBeGreaterThan(0)
   expect(notice).toHaveBeenCalledTimes(1)
 })
 
 it('default chain falls back to same-origin /api/tiles/karnataka/{z}/{x}/{y}.png when OSM is demoted', () => {
   const tile = { addTo: vi.fn().mockReturnThis(), on: vi.fn() }, L = { tileLayer: vi.fn(() => tile) }, map = { removeLayer: vi.fn() }, notice = vi.fn(), storage = memoryStorage()
-  storage.setItem('floodpulse.basemap.demoted.osm', '1')
+  storage.setItem('floodpulse.basemap.demoted.osm', String(Date.now()))
   addBasemap(L, map, notice, 'chain', { storage })
   expect(L.tileLayer).toHaveBeenCalledTimes(1)
   expect(L.tileLayer.mock.calls[0][0]).toBe('/api/tiles/karnataka/{z}/{x}/{y}.png')
   expect(L.tileLayer.mock.calls[0][1]).toMatchObject({ minZoom: 4, minNativeZoom: 6, maxZoom: 12 })
+})
+
+it('tries OSM again once a minute has passed since it failed, and ignores the old permanent marker', () => {
+  for (const marker of [String(Date.now() - 60_001), '1']) {
+    const tile = { addTo: vi.fn().mockReturnThis(), on: vi.fn() }, L = { tileLayer: vi.fn(() => tile) }, storage = memoryStorage()
+    storage.setItem('floodpulse.basemap.demoted.osm', marker)
+    addBasemap(L, { removeLayer: vi.fn() }, vi.fn(), 'chain', { storage })
+    expect(L.tileLayer.mock.calls[0][0]).toBe(OSM_URL)
+  }
+})
+
+it('keeps the map through a few lost tiles, and replaces it after four in a row', () => {
+  const on = {}, tile = { addTo: vi.fn().mockReturnThis(), on: vi.fn((ev, fn) => { on[ev] ??= fn }) }, L = { tileLayer: vi.fn(() => tile) }, map = { removeLayer: vi.fn() }
+  addBasemap(L, map, vi.fn(), 'chain', { storage: memoryStorage() })
+  on.tileerror(); on.tileload(); on.load(); on.tileerror(); on.tileerror(); on.tileerror(); on.load()
+  expect(map.removeLayer).not.toHaveBeenCalled()
+  on.tileerror()
+  expect(map.removeLayer).toHaveBeenCalledTimes(1)
+  expect(L.tileLayer.mock.calls[1][0]).toBe('/api/tiles/karnataka/{z}/{x}/{y}.png')
 })
