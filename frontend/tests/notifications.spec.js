@@ -50,7 +50,7 @@ test('mobile missing-configuration state preserves shelter management and sends 
  await page.setViewportSize({width:390,height:844});const sends=await isolatedAdmin(page,false)
  await expect(page.getByText(/Telegram credentials not configured/)).toBeVisible();await expect(page.getByRole('button',{name:'Review exact notification'})).toBeDisabled()
  await page.getByRole('button',{name:'Shelter workspace',exact:true}).click()
- await expect(page.getByRole('button',{name:'Save shelter assignment'})).toBeVisible();expect(sends()).toBe(0)
+ await page.getByRole('button',{name:'Create new shelter'}).click();await expect(page.getByRole('button',{name:'Save shelter assignment'})).toBeVisible();expect(sends()).toBe(0)
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 })
 

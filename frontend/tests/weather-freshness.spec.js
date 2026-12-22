@@ -1,6 +1,6 @@
 import { withoutLiveRisk } from './liveData.js'
 import { openTab } from './oneScreen.js'
-import { choosePlaceForHome, GPS_POINT_NAME } from './pointSelection.js'
+import { choosePlaceForHome, letPageAppear, GPS_POINT_NAME } from './pointSelection.js'
 import { expect, test } from '@playwright/test'
 
 // Browser-only fixtures and deterministic clocks; no provider calls or files.
@@ -31,7 +31,7 @@ async function setup(page) {
   })
   // Home shows weather for a chosen place (the Weather page was merged into Home).
   await withoutLiveRisk(page)
-  await page.goto('/shelters')
+  await page.goto('/shelters'); await letPageAppear(page)
   await choosePlaceForHome(page, 12.9767936, 77.590082)
   return state
 }

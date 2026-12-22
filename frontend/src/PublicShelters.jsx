@@ -82,7 +82,7 @@ export default function PublicShelters({point=null,active,overview=false,mapTarg
   // Nearest first; shelters without a distance keep their directory order at the end.
   const ordered=data?data.shelters.map((s,i)=>[s,i]).sort(([a,i],[b,j])=>(a.straight_line_km??Infinity)-(b.straight_line_km??Infinity)||i-j).map(([s])=>s):[]
   const focus=ordered.find(s=>s.id===selected)||null
-  const paged=usePaged(ordered,PER_PAGE)
+  const paged=usePaged(ordered,PER_PAGE),osmPaged=usePaged(osmFallback.facilities,PER_PAGE)
   // A pin on the map opens that shelter's card; "Show on map" on a card switches phones to the map.
   function select(id,fromMap=false){setSelected(id);const index=ordered.findIndex(s=>s.id===id);if(fromMap){if(index>=0)paged.setPage(Math.floor(index/(PER_PAGE)));setTab('list')}else setTab('map')}
   const pins=ordered.map((s,i)=>({...s,label:String(i+1),name:`${i+1}. ${s.name} · ${s.available_capacity} places free`,tone:s.available_capacity<Math.max(10,s.capacity*0.15)?'limited':'ok'}))
@@ -98,7 +98,7 @@ export default function PublicShelters({point=null,active,overview=false,mapTarg
     locateTried.current=true;setPending(target);setNavigationNotice('Start point set. Rechecking availability for directions…')
   }
   const pickBanner=pickingStart&&<div className="shelter-pick-banner" role="status"><strong>Click your starting point on the map.</strong> <button type="button" className="secondary" onClick={()=>{setPickingStart(null);setNavigationNotice(null)}}>Cancel</button></div>
-  const map=navigator_||<><h2>Verified shelter entrances</h2>{pickBanner}{route&&<div className="route-summary" role="status"><p><strong>{(route.distance_m/1000).toFixed(1)} km · about {Math.round(route.duration_s/60)} min walking to {ordered.find(x=>x.id===route.shelterId)?.name||'the shelter'}</strong> · <Popup label="Turn-by-turn directions" title={`Turn-by-turn directions · ${route.steps.length} steps`}><RouteSteps steps={route.steps}/></Popup></p><p className="notice">{route.label}</p><p className="muted">{route.attribution}</p></div>}<ShelterMap onSelect={pickingStart?pickStart:null} points={pins} route={route?.geometry} origin={mapOrigin} focus={focus} onInspect={p=>select(p.id,true)} navigationBounds={navigationBounds} label="Verified open shelter entrances"/><p className="muted">Numbered pins match the list; the small dark dot is your starting point. Only freshly rechecked Open shelters with free places are marked.</p></>
+  const map=navigator_||<><h2>Verified shelter entrances</h2>{pickBanner}{route&&<div className="route-summary" role="status"><p><strong>{(route.distance_m/1000).toFixed(1)} km · about {Math.round(route.duration_s/60)} min walking to {ordered.find(x=>x.id===route.shelterId)?.name||'the shelter'}</strong> · <Popup label="Turn-by-turn directions" title={`Turn-by-turn directions · ${route.steps.length} steps`}><RouteSteps steps={route.steps}/></Popup></p><p className="notice">{route.label}</p><p className="muted">{route.attribution}</p></div>}<ShelterMap onSelect={pickingStart?pickStart:null} points={pins} route={route?.geometry} origin={mapOrigin} focus={focus} onInspect={p=>select(p.id,true)} navigationBounds={navigationBounds} label="Verified open shelter entrances"/><p className="muted">Numbered pins match the list. The dark dot is your starting point.</p></>
   // Browsers answer first with a coarse fix and refine it: watch briefly and keep the best one.
   function locate(onFail){
     if(!onLocate)return
@@ -240,18 +240,19 @@ export default function PublicShelters({point=null,active,overview=false,mapTarg
     </div>
     {/* Laptop: list here, map in the right-hand panel. Phone: Shelters | Map | Help tabs. */}
     <ScreenTabs className="shelter-tabs" label="Shelter sections" active={tab} onActive={setTab} tabs={[
-      {id:'list',label:'Shelters',content:<>{listView}{emptyShelters&&<><OfficialHelp prominent/><section className="osm-fallback" aria-labelledby="osm-fallback-title">
+      {id:'list',label:'Shelters',content:<>{listView}{emptyShelters&&<><OfficialHelp prominent/>{(osmFallback.status!=='available'||osmFallback.facilities.length>0)&&<section className="osm-fallback" aria-labelledby="osm-fallback-title">
         <h3 id="osm-fallback-title">{STRINGS.shelters.osmHeading}</h3>
         <p className="muted">{STRINGS.shelters.osmNote}</p>
         {osmFallback.status==='loading'&&<p role="status">Loading nearby OSM emergency facilities…</p>}
         {osmFallback.status==='unavailable'&&<p role="status">{STRINGS.shelters.osmUnavailable}</p>}
-        {osmFallback.status==='available'&&osmFallback.facilities.length>0&&<ul className="osm-fallback-list" aria-label="Unverified OSM emergency facilities">{osmFallback.facilities.map(f=><li key={f.id}>
+        {osmFallback.status==='available'&&osmFallback.facilities.length>0&&<ul className="osm-fallback-list" aria-label="Unverified OSM emergency facilities">{osmPaged.items.map(f=><li key={f.id}>
           <div className="osm-fallback-head"><strong>{f.name}</strong><span className="osm-fallback-badge">{STRINGS.shelters.osmUnverifiedBadge}</span></div>
           <span className="osm-fallback-meta">{f.category_label}{f.district_name?` · ${f.district_name}`:''}{Number.isFinite(f.straight_line_km)?` · ${f.straight_line_km.toFixed(1)} km straight-line`:''}{f.phone?` · ${f.phone}`:''}</span>
           {f.address&&<span className="osm-fallback-meta">{f.address}</span>}
           {f.directions_url&&<a href={f.directions_url} target="_blank" rel="noopener noreferrer">{STRINGS.shelters.osmDirections}</a>}
         </li>)}</ul>}
-      </section></>}{!emptyShelters&&wide&&<OfficialHelp/>}{wide&&!(data?.shelters.length>0)&&<div className="shelter-limits"><Popup label="Limitations" title="Availability and navigation limitations">{limits}</Popup></div>}</>},
+        <Pager paged={osmPaged} label="More emergency facilities"/>
+      </section>}</>}{!emptyShelters&&wide&&<OfficialHelp/>}{wide&&!(data?.shelters.length>0)&&<div className="shelter-limits"><Popup label="Limitations" title="Availability and navigation limitations">{limits}</Popup></div>}</>},
       !mapTarget&&{id:'map',label:'Map',content:enabled?<div className="shelter-inline-map">{mapView}</div>:null},
       !wide&&{id:'help',label:'Help',content:<><OfficialHelp prominent={!!data&&!data.shelters.length}/><div className="shelter-limits"><Popup label="Availability and navigation limitations" title="Availability and navigation limitations">{limits}</Popup></div></>},
     ]}/>

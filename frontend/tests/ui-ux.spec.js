@@ -55,6 +55,7 @@ test('keyboard navigation, disclosure focus and enlarged-text reflow remain usab
  await expect(report).toBeFocused();await page.keyboard.press('Enter')
  await expect(page.locator('h1')).toBeFocused();await expect(page).toHaveTitle('Report an incident · FloodPulse')
  // Emergency numbers come first, then the step tabs, then "1. Your location" controls, in reading order.
+ await expect(page.getByRole('link',{name:'112'})).toBeVisible()  // the page loads on demand
  await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:'112'})).toBeFocused()
  await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:'080-1070'})).toBeFocused()
  await page.keyboard.press('Tab');await expect(page.getByRole('tab',{name:'1 Location'})).toBeFocused()
@@ -111,7 +112,10 @@ test('administrator sections and exact preview stay explicit without a send',asy
   return route.fulfill({contentType:'application/json',body:JSON.stringify(data)})
  })
  await page.setViewportSize({width:1366,height:768});await page.goto('/admin')
- for(const label of ['1. Facility identity and entrance','2. Capacity, facilities and contact','3. Availability and independent verification','4. Restrictions and internal notes'])await expect(page.getByRole('group',{name:label,exact:true})).toBeVisible()
+ await page.getByRole('button',{name:'Create new shelter'}).click()
+ for(const [tab,label] of [['1. Place','1. Facility identity and entrance'],['2. Capacity','2. Capacity, facilities and contact'],['3. Status','3. Availability and independent verification'],['4. Notes','4. Restrictions and internal notes']]){
+  await page.getByRole('tab',{name:tab}).click();await expect(page.getByRole('group',{name:label,exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Save shelter assignment'})).toBeInViewport({ratio:1})
+ }
  await page.screenshot({path:output+'after-admin-shelter-fixture.png',fullPage:true})
  await page.getByRole('button',{name:'Telegram notifications',exact:true}).click()
  await page.getByLabel('Telegram destination',{exact:true}).selectOption('demo-only')

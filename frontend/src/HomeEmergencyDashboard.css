@@ -148,8 +148,9 @@
  .page-home .home-location-bar .eyebrow{display:none}
  .page-home .home-place h2{font-size:1rem}
  .page-home .home-weather-line{border-left:0;padding-left:0;margin-top:4px}
- .page-home .home-location-actions{display:grid;grid-template-columns:1fr 1fr;max-width:none;margin-top:6px;gap:6px}
- .page-home .home-location-actions button{width:100%;margin:0}
+ .page-home .home-location-actions{display:grid;grid-template-columns:1fr 1.3fr 1fr;max-width:none;margin-top:6px;gap:6px}
+ .page-home .home-location-actions button{width:100%;margin:0;padding:4px 6px;line-height:1.2}
+ .page-home .district-chooser{width:100%;min-width:0;min-height:44px}
  .page-home .home-essential-status h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
  .page-home .home-primary-actions .button-link{min-height:40px;padding:6px 8px;font-size:.8rem}
  .page-home .map-overlay{position:absolute;box-shadow:0 2px 10px #17313c22}

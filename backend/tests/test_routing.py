@@ -59,7 +59,7 @@ def test_route_avoids_approved_reports_and_never_claims_safety(monkeypatch):
     def handler(request):
         seen['auth'] = request.headers['authorization']
         seen['body'] = json.loads(request.content)
-        seen['path'] = request.url.path
+        seen['url'] = str(request.url)
         return httpx.Response(200, json=ROUTE)
     with TestClient(make_app(monkeypatch, handler, points=[(13.5, 74.72), (13.4, 74.75)])) as http:
         response = http.post('/api/route', json=BODY)
@@ -67,7 +67,7 @@ def test_route_avoids_approved_reports_and_never_claims_safety(monkeypatch):
     assert response.status_code == 200 and body['status'] == 'available'
     assert body['flood_safe_certified'] is False and 'NOT certified flood-safe' in body['label']
     assert body['avoided_reports'] == 2 and body['distance_m'] == 31234
-    assert seen['path'] == '/v2/directions/foot-walking/geojson' and seen['auth'] == 'test-key-not-real'
+    assert seen['url'] == 'https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson' and seen['auth'] == 'test-key-not-real'
     polygons = seen['body']['options']['avoid_polygons']
     assert polygons['type'] == 'MultiPolygon' and len(polygons['coordinates']) == 2
     ring = polygons['coordinates'][0][0]

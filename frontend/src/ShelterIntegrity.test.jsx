@@ -71,7 +71,7 @@ async function editor(){
 }
 it.each([['Facility name','Changed name'],['Facility address','Changed address'],['Shelter district','nic:dk.nic.in'],['Entrance latitude','13.51'],['Entrance longitude','74.71'],['Maximum capacity','11'],['Current occupancy','3'],['Water availability','no'],['Toilets','yes'],['Accessibility information','Changed'],['Public operational restrictions','Changed']])('material edit to %s invalidates earlier confirmations',async(label,value)=>{
  await editor();fireEvent.change(screen.getByLabelText(label),{target:{value}})
- for(const box of screen.getAllByRole('checkbox').filter(e=>e.closest('fieldset')))expect(box.checked).toBe(false)
+ for(const box of screen.getAllByRole('checkbox',{hidden:true}).filter(e=>e.closest('fieldset')))expect(box.checked).toBe(false)
  expect(screen.getByLabelText('Verification evidence and method').value).toBe('')
 })
 it('internal note edits preserve confirmations and do not recenter the entrance map',async()=>{
@@ -83,14 +83,14 @@ it('internal note edits preserve confirmations and do not recenter the entrance 
 it('logout clears the private editor and a late list cannot repopulate it',async()=>{
  await editor();const normal=fetch.getMockImplementation();let finish
  fetch.mockImplementation((url,options)=>url.startsWith('/api/admin/shelters')?new Promise(resolve=>{finish=resolve}):normal(url,options))
- fireEvent.click(screen.getByRole('button',{name:'Refresh assignments'}));await waitFor(()=>expect(finish).toBeTruthy())
+ fireEvent.click(screen.getByRole('button',{name:'Refresh assignments',hidden:true}));await waitFor(()=>expect(finish).toBeTruthy())
  fireEvent.click(screen.getByRole('button',{name:'Sign out'}));await screen.findByRole('button',{name:'Sign in'})
  await act(async()=>finish({ok:true,status:200,json:async()=>({shelters:[shelter()],total:1})}))
  expect(screen.queryByLabelText('Facility name')).toBeNull();expect(screen.getByLabelText('Password').value).toBe('')
 })
 it('expired sessions clear the private editor and return to login',async()=>{
  await editor();fetch.mockImplementation(()=>reply({detail:'Session expired'},401))
- fireEvent.click(screen.getByRole('button',{name:'Refresh assignments'}));await screen.findByRole('button',{name:'Sign in'})
+ fireEvent.click(screen.getByRole('button',{name:'Refresh assignments',hidden:true}));await screen.findByRole('button',{name:'Sign in'})
  expect(screen.queryByLabelText('Facility name')).toBeNull();expect(screen.queryByText(/Signed in as/)).toBeNull();expect(screen.getByLabelText('Username').value).toBe('')
 })
 it('logout hides private information immediately even if the server response is lost',async()=>{
@@ -109,4 +109,17 @@ it('split directory and map share one fresh response and district filtering cann
  expect(screen.queryByText('DEMONSTRATION ONLY fixture')).toBeNull()
  expect(map.mock.calls.at(-1)[0].points).toHaveLength(0);expect(fetch.mock.calls.filter(([u])=>!String(u).includes('/osm-fallback'))).toHaveLength(1)
  unmount();target.remove()
+})
+it('the form replaces the list, and closing it asks before losing unsaved changes',async()=>{
+ await editor();const confirm=vi.fn(()=>false);vi.stubGlobal('confirm',confirm)
+ expect(screen.queryByRole('heading',{name:'Shelter assignments'})).toBeNull()
+ fireEvent.click(screen.getByRole('button',{name:'← Back to list'}));expect(confirm).toHaveBeenCalledTimes(1);expect(screen.getByRole('form',{name:'Shelter assignment form'})).toBeTruthy()
+ confirm.mockReturnValue(true);fireEvent.click(screen.getByRole('button',{name:'← Back to list'}))
+ expect(screen.queryByRole('form',{name:'Shelter assignment form'})).toBeNull();expect(screen.getByRole('heading',{name:'Shelter assignments'})).toBeTruthy()
+ fireEvent.click(screen.getByRole('button',{name:'Edit DEMONSTRATION ONLY fixture'}));fireEvent.click(screen.getByRole('button',{name:'← Back to list'}));expect(confirm).toHaveBeenCalledTimes(2)
+})
+it('saving with a missing field on another tab opens that tab',async()=>{
+ await editor();fireEvent.change(screen.getByLabelText('Facility name'),{target:{value:''}});fireEvent.click(screen.getByRole('tab',{name:'4. Notes'}))
+ fireEvent.click(screen.getByRole('button',{name:'Save shelter assignment'}))
+ expect(screen.getByRole('tab',{name:'1. Place'}).getAttribute('aria-selected')).toBe('true');expect(fetch.mock.calls.some(([,o])=>o?.method==='PUT')).toBe(false)
 })

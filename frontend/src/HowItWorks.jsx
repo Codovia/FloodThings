@@ -65,8 +65,8 @@ export default function HowItWorks({ navigate }) {
       <h3>Failed: predicting district "flood days" from flood reports</h3>
       <p>The India Flood Inventory has no confirmed "no flood" days, and reporting grew about 24 times (0.39% of days in 1969–94, 9.31% in 2011–23), so the labels partly measure reporting. Those models did not beat a simple rainfall rule, so the risk index above stays rule-based.</p>
       <h3>Works: the AI river flood model</h3>
-      <p>A model trained by FloodPulse predicts whether a river will rise above its 2-year flood level within 3 days, from rain over its upstream catchment (e.g. near Mahabaleshwar for the Krishna — in August 2019 Kudachi had 196 mm while the upstream catchment had 1,513 mm). Trained on 1997–2015, tested on 2016–2021: it beat a simple rain rule on 5 of 6 rivers and flagged all 5 documented floods in those years 1–4 days ahead. It learned from GloFAS river flow, because measured Karnataka gauge data are not available, so it cannot be more accurate than GloFAS. See Flood Map → Rivers.</p>
-      <p><PageLink to="/model-performance" navigate={navigate} className="button-link">See the model performance: charts, confusion matrices and real floods</PageLink></p>
+      <p>A model trained by FloodPulse predicts whether a river will rise above its 2-year flood level within 3 days, from rain over its upstream catchment (e.g. near Mahabaleshwar for the Krishna — in August 2019 Kudachi had 196 mm while the upstream catchment had 1,513 mm). Trained on 1997–2015, tested on 2016–2021: it beat a simple rain rule on 5 of 6 rivers and flagged all 5 documented floods in those years 1–4 days ahead (the rain rule flagged them too). It learned from GloFAS river flow, because measured Karnataka gauge data are not available, so it cannot be more accurate than GloFAS. See Flood Map → Rivers.</p>
+      <p><PageLink to="/model-performance" navigate={navigate} className="button-link">See the result and how we got it</PageLink></p>
     </section>
       </> },
       { id: 'next', label: 'Next steps', content: <>

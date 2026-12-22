@@ -138,7 +138,7 @@ export default function WeatherLocationSelector({ point = DEFAULT_POINT, onSelec
   const mapVisible = overview || showMap
   // One-screen rule: the compact box is one line; changing the place happens in a popup.
   if (compact && !overview) return <section className="panel weather-location-selector compact-location" aria-labelledby="weather-location-title">
-    <div className="location-bar"><h2 id="weather-location-title" className="visually-hidden">Location & map</h2><p className="selected-point-name">{chosen ? <><span>Location: {point.name}</span><span className="label-long"> · {Number(point.latitude.toFixed(4))}°, {Number(point.longitude.toFixed(4))}°</span></> : 'Location: not chosen yet. Choose one to sort shelters by distance and get directions.'}</p>
+    <div className="location-bar"><h2 id="weather-location-title" className="visually-hidden">Location & map</h2><p className="selected-point-name">{chosen ? <><span>Location: {point.name}</span><span className="label-long"> · {Number(point.latitude.toFixed(4))}°, {Number(point.longitude.toFixed(4))}°</span></> : 'Location: not chosen yet'}</p>
     {!externalMap&&<button type="button" className="secondary" aria-expanded={showMap} onClick={()=>setShowMap(value=>!value)}>{showMap?'Hide weather map':'Open weather map'}</button>}
     <Popup label="Change location" buttonClassName="secondary" title="Change location">{close => <><p className="muted">Search verified places or use GPS. A point does not describe a whole district.</p>{controls(close)}</>}</Popup></div>
     {showMap&&!externalMap&&<div className="point-map"><WeatherPointMap point={point} onSelect={choose} navigationBounds={navigationBounds}/></div>}

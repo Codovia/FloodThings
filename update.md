@@ -2988,3 +2988,56 @@ Aug 2019 downstream 4 districts (`Bagalkot`, `Yadgir`, `Raichur`, `Kalaburagi`):
 - **Verification:** backend `821 passed, 1 deselected`; frontend `343 passed`; production build and bundle budget passed (`108.74 kB` / `150 kB`); checked in the running local app.
 - **Known failures:** the Playwright suite fails 56 tests on the untouched `b4df68e`. A run partway through this work had 55 failures, none new. The full suite was not re-run on the final code; `ui-repair.spec.js` was, with the same 3 failures as before.
 - Not deployed.
+
+
+## 2026-12-22 — Browser tests repaired; blank Shelters map and two phone layout faults fixed
+
+- **Shelters map was blank on laptops** (found by the browser tests, never released): the Task 1d wrapper around the map had no height. The fallback outline is now drawn inside the map, so no wrapper is needed. The wireframe test now measures the map itself.
+- **Shelters on phones:** with no open shelter, the page no longer needs scrolling at 390x844. Unverified OpenStreetMap facilities are shown one per page, the empty facilities box is hidden, and the list tab shows emergency numbers only (what each is for is in the Help tab).
+- **Home on phones:** the three location controls share one row, which gives the map back 50 px.
+- **Tests brought up to date** with the December behaviour: Home asks for GPS only when the button is pressed (now asserted, including after a reload), a point outside Karnataka is refused, coarse GPS never uses a network estimate, new headings, pages that load on demand.
+- **Verification:** the full browser suite ran once, giving `82 passed, 1 failed, 8 skipped` (it was 55 failed on the previous commit). The failure was the test ending during a request; fixed, then that test and two others passed 5 times each. Frontend `343 passed`, build and bundle budget passed, backend `821 passed, 1 deselected`.
+- **Limits:** the 8 skipped tests need a disposable database and were not run. With a location set and no open shelter, Shelters still scrolls on short phones (390x700, 320x720); nothing is hidden. GitHub CI does not run the browser tests.
+- Not deployed.
+
+
+## 2026-12-22 — Four pages simplified for the panel: result first, then how it was obtained
+
+- **Model performance:** 8 tabs became 3 (Result, How we got it, Limits). The totals add up the recorded per-river test counts: AI caught 122 of 212 flood days with 71 false-alarm days; the simple rain rule caught 99 with 89.
+- **Honesty fixes:** the page and How it works now say the rain rule also flagged all 5 documented floods, and that the statewide map rules were improved using the same three floods they are checked on. The rainfall model, which no screen uses, was removed from the page (its card also called six-hourly cases "days"); its API and saved results are unchanged.
+- **Telegram alerts:** one district list with former names replaces the search box plus list; the three steps now also show on phones. Consent, `/stop`, administrator approval and "not government warnings" wording kept.
+- **Report and Shelters:** repeated sentences removed. Privacy consent, emergency numbers and route limits kept.
+- **Verification:** frontend `343 passed`, build and bundle budget passed; the 18 browser spec files that touch these pages gave `62 passed, 7 skipped` (the skipped tests need a disposable database). The two How it works sentences were edited after the browser run; the unit tests and build were re-run on the final code. Checked in the running app at 1366x768 and 390x844.
+- **Limits:** the backend did not change and its tests were not re-run. On a short phone (390x700) the Result tab, and Telegram alerts with a district chosen, need scrolling. Not deployed.
+
+
+## 2026-12-22 — Shelter road route works again (provider moved its address)
+
+- **Cause:** OpenRouteService removed `api.openrouteservice.org` on 24 November 2026 ([announcement](https://ask.openrouteservice.org/t/url-api-openrouteservice-org-removed/8189)). Every in-app route failed with "Routing provider unavailable".
+- **Fix:** `routing.py` uses `api.heigit.org/openrouteservice`; the same key works. The routing test now checks the full address, not only the path.
+- **Verification:** backend `821 passed, 1 deselected`. In the running app at 1366x768 and 390x844, live walking routes to the open Udupi shelter were drawn from "Show walking route on map" and "Get directions"; the Google route also loaded (checked at 1366x768, it takes several seconds).
+- **Limits:** driving routes were not tried. The deployed site still has the old address until the next release.
+
+
+## 2026-12-22 — Street map no longer gets stuck on the plain backup map
+
+- **Cause:** one failed OpenStreetMap tile replaced the whole street map with the flat backup map, and the tab remembered that until it was closed. A brief network fault was enough, and refreshing did not help.
+- **Fix:** `mapBasemap.js` changes map only after four failed tiles in a row, or when a load brings no tile at all. A failed provider may be tried again after one minute by the next map opened. Within one map there is still no retry. `docs/MAP_TILE_POLICY.md` updated.
+- **Verification:** on a clean copy holding only this change, the first frontend run gave `343 passed, 2 failed`: two admin form tests timed out while the computer was heavily loaded. Those tests then passed 3 of 3 alone, and the full suite passed twice (`345 passed`). Simulated in the running app: one lost tile kept the street map; a tab stuck by the old rule recovered; a full outage showed the backup map and the street map returned on a refresh after a minute. Six map-related browser spec files: `31 passed, 1 failed, 2 skipped`. The failure was the admin shelter form, which another session was editing during the run; that test then passed 8 of 8.
+- **Limit:** after an outage the street map returns on a refresh or page change, not by itself. Not deployed.
+
+
+## 2026-12-22 — Admin: the shelter form opens in view instead of below the list
+
+- **Cause:** the create/edit form sat under the whole shelter list, so Edit jumped far down the page and the map scrolled away.
+- **Change:** Edit, Re-verify, Create new shelter, or a click on the map now shows the form in place of the list, beside the map, in four tabs (Place, Capacity, Status, Notes). On laptops Save stays in view. Save opens the tab holding a missing field; "Back to list" asks before losing unsaved changes; save and error messages appear beside Save. Fields, verification rules and the API are unchanged.
+- **Verification:** production build and bundle budget passed (`109.13 kB` / `150 kB`). Frontend unit tests, run in two halves: `345 passed, 2 failed`; the two failures were timeouts on an overloaded computer and both files passed when re-run (`9 passed`). Admin, shelter and notification browser tests `6 passed, 2 skipped` (need a disposable database), including Save fully visible on every tab at 1366x768. Checked with simulated data at 1366x768 and 390x844.
+- **Limits:** `mvp-e2e.spec.js` was updated for the new tabs but not run (needs a disposable database). Phones still scroll, and the map is below the form there. The backend did not change and its tests were not re-run. Not deployed.
+
+
+## 2026-12-22 — Release checks for `main`
+
+- **Error found and fixed before release:** the street map fix above removed the map layer inside Leaflet's own `load` event, so a map with no tiles raised a page error (`_fadeAnimated` of null). The backup map still appeared. The layer is now removed just after the event, and a unit test fails if the mistake returns.
+- **Outdated tests updated:** three database-only browser tests (`mvp-e2e`, `reports`, `final-application-audit`) still expected the removed `/weather` page or the report form without its step tabs. They were already outdated in the live version `a3b95d0`.
+- **Verification:** full browser suite `83 passed, 8 skipped`, with no page errors. The skipped tests need a database, so the six files that hold database-only tests were run on a temporary PostGIS container: 7 of 8 tests passed, and the eighth passed after its update. They cover private report, photo, approval, rejection, withdrawal, and creating, publishing and closing a shelter with the new admin form. Frontend unit tests `347 passed`. The server image built and the app loaded in it. GitHub CI passed on `f314ac9`; only tests and this file changed after it.
+- **Not run:** two directory tests in `shelters.spec.js` that need their own setup.

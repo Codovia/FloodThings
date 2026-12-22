@@ -5,6 +5,7 @@ import { choosePlaceForHome } from './pointSelection.js'
 const weather=()=>({status:'available',retrieved_at:new Date().toISOString(),current:{temperature_c:27,humidity_percent:80,precipitation_mm:0,valid_at:new Date().toISOString(),interval_seconds:900},grid_location:{latitude:13.25,longitude:74.95},forecast:Array.from({length:7},(_,i)=>({date:`2026-10-${10+i}`,weather_code:61,precipitation_mm:i,temperature_min_c:22,temperature_max_c:29}))})
 test.beforeEach(async({page})=>{await page.route('**/*',route=>{const u=new URL(route.request().url());if(!['localhost','127.0.0.1'].includes(u.hostname))return route.abort();if(u.pathname==='/api/weather')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({...weather(),location:u.searchParams.has('latitude')?{latitude:+u.searchParams.get('latitude'),longitude:+u.searchParams.get('longitude')}:null})});return route.continue()})})
 test('desktop workspaces fit viewport, retain reachable internal panels and exclude public coordinate forms',async({page})=>{
+ test.setTimeout(90000)  // sixteen page loads, each given time to settle
  for(const size of [{width:1366,height:768},{width:1920,height:1080}]){
   await page.setViewportSize(size)
   for(const path of ['/','home-with-place','/flood-map','/shelters','/report','/alerts','/how-it-works','/admin']){
@@ -25,7 +26,7 @@ test('desktop workspaces fit viewport, retain reachable internal panels and excl
 })
 test('name-only district selection persists into Flood Map without inventing a weather point',async({page})=>{
  let requests=0;page.on('request',r=>{if(new URL(r.url()).pathname==='/api/weather')requests++})
- await page.goto('/');await page.getByRole('button',{name:'Search districts and localities'}).click();await page.getByLabel('Karnataka district').selectOption('nic:kodagu.nic.in')
+ await page.goto('/');await page.getByRole('button',{name:'Search districts and localities'}).click();await page.getByLabel('Karnataka district',{exact:true}).selectOption('nic:kodagu.nic.in')
  await expect(page.getByRole('status',{name:'District locality results'})).toContainText('No verified localities');await page.getByRole('button',{name:'Close place search'}).click();const before=requests;expect(before).toBe(0)
  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Flood Map',exact:true}).click();await expect(page.getByLabel('Go to district',{exact:true})).toHaveValue('nic:kodagu.nic.in');await openTab(page,'Past floods');await expect(page.getByText(/No past floods are mapped for this district/)).toBeVisible();expect(requests).toBe(before)
  await page.getByRole('button',{name:'Show all Karnataka'}).click();await expect(page.getByLabel('Go to district',{exact:true})).toHaveValue('')

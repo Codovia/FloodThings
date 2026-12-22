@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
+import { createPortal } from 'react-dom'
 import L from 'leaflet'
 import { addBasemap, BASEMAP_NOTICE } from './mapBasemap.js'
 import KarnatakaOutlineSvg from './KarnatakaOutlineSvg.jsx'
@@ -71,5 +72,6 @@ export default function ShelterMap({points=[],route=null,origin=null,onSelect=nu
   useEffect(()=>{if(focus&&map.current)map.current.setView([focus.latitude,focus.longitude],15,{animate:true})},[focus?.id,focus?.latitude,focus?.longitude])
   useEffect(()=>{if(navigationBounds&&map.current)map.current.fitBounds(navigationBounds,{padding:[20,20],animate:false})},[navigationBounds])
   useMapResize(map)
-  return <><div style={{position:'relative'}}><div ref={container} className="shelter-map" role="region" aria-label={label} />{tileError&&<KarnatakaOutlineSvg />}</div>{tileError&&<p className="notice" role="status">{BASEMAP_NOTICE}</p>}</>
+  // The outline goes inside the map: a wrapper element would break the layouts that size .shelter-map directly.
+  return <><div ref={container} className="shelter-map" role="region" aria-label={label} />{tileError&&container.current&&createPortal(<KarnatakaOutlineSvg />,container.current)}{tileError&&<p className="notice" role="status">{BASEMAP_NOTICE}</p>}</>
 }

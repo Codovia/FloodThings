@@ -44,7 +44,7 @@ test('Rivers tab shows the checked river forecast as issued, one screen, and an 
   const list=page.getByRole('list',{name:'River flood forecast, next 7 days'})
   await expect(list.getByRole('listitem')).toHaveCount(2)
   await expect(list.getByRole('listitem').first()).toContainText(/Severe.*Testriver.*Fixturepur.*90% of runs above 2-year flood level · 60% above 5-year/)
-  await expect(page.getByText(/Not observed water levels or an official warning/)).toBeVisible()
+  await expect(page.getByText(/Not observed water levels/)).toBeVisible()
   await expect(list.getByRole('listitem').first()).toContainText(/AI: flood likely within 3 days/)
   await expect(list.getByRole('listitem').nth(1)).toContainText(/AI: not used here/)
   await page.waitForTimeout(1600);expect(await expectOneScreen(page),`${size.width}`).toEqual({page:0,width:0,scrolls:0,outside:0})

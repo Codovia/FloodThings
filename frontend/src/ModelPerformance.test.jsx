@@ -39,15 +39,33 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('shows statewide flood_grid_v2 backtest tab and links FLOOD_METHOD.md while preserving river model tabs', async () => {
+it('shows the totals of the recorded test counts, the method and the limits', async () => {
+  const second = { ...mockPerf.river_flood.rivers[0], id: 'kali', river: 'Kali', place: 'Dandeli', served: false,
+    model: { tp: 6, fp: 5, fn: 10, tn: 2171, precision: 0.55, recall: 0.38, f1: 0.44 }, rain_rule: { tp: 9, fp: 7, fn: 7, tn: 2169, precision: 0.56, recall: 0.56, f1: 0.56 } }
+  fetch.mockResolvedValue({ ok: true, json: async () => ({ ...mockPerf, river_flood: { ...mockPerf.river_flood, rivers: [mockPerf.river_flood.rivers[0], second] } }) })
   render(<ModelPerformance navigate={vi.fn()} />)
-  await screen.findByRole('heading', { name: /AI river flood model/i })
-  fireEvent.click(screen.getByRole('tab', { name: 'Statewide grid' }))
-  expect(screen.getByRole('heading', { name: /flood_grid_v2/i })).toBeTruthy()
-  const text = document.body.textContent || ''
-  expect(text).toContain('5/15 (33.3%)')
-  expect(text).toContain('15/58 (25.9%)')
-  expect(text).toContain('2/3 (66.7%)')
-  expect(text).toContain('not verified as true negatives')
-  expect(screen.getByRole('link', { name: /FLOOD_METHOD\.md/i }).getAttribute('href')).toBe('/FLOOD_METHOD.md')
+  await screen.findByRole('heading', { name: /river flood 3 days ahead/i })
+  expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Result', 'How we got it', 'Limits'])
+  // AI: 24 + 6 caught, 10 + 10 missed, 10 + 5 false alarms. Rule: 21 + 9 caught, 13 + 7 false alarms.
+  expect(screen.getByText('30 of 50')).toBeTruthy()
+  expect(screen.getByText('flood days caught (60%)')).toBeTruthy()
+  expect(screen.getByText('Rain rule: 30 (60%)')).toBeTruthy()
+  expect(screen.getByText('15')).toBeTruthy()
+  expect(screen.getByText('Rain rule: 20')).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: 'How we got it' }))
+  expect(document.body.textContent).toContain('logistic regression')
+  fireEvent.click(screen.getByRole('tab', { name: 'Limits' }))
+  const text = document.body.textContent
+  expect(text).toContain('missed 20 of 50 flood days')
+  expect(text).toContain('the rain rule flagged them too')
+  expect(text).toContain('15 of 58')
+  expect(text).toContain('not an independent test')
+  expect(screen.getByRole('link', { name: 'Full method' }).getAttribute('href')).toBe('/FLOOD_METHOD.md')
+})
+
+it('shows no numbers when the recorded results cannot be loaded', async () => {
+  fetch.mockResolvedValue({ ok: false, json: async () => ({}) })
+  render(<ModelPerformance navigate={vi.fn()} />)
+  expect((await screen.findByRole('alert')).textContent).toContain('unavailable')
+  expect(screen.queryByRole('tab')).toBeNull()
 })

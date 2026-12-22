@@ -97,7 +97,6 @@
 .admin-shelter-card[data-tone="ok"]{border-left-color:#2e7d4f}
 .admin-shelter-card[data-tone="warn"]{border-left-color:#d9822b}
 .admin-shelter-card[data-tone="bad"]{border-left-color:#c0392b}
-.admin-shelter-card.selected{box-shadow:0 0 0 2px #165e63 inset}
 .admin-shelter-card p{margin:3px 0}
 .admin-shelter-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .admin-status{font-size:.75rem;font-weight:700;padding:1px 8px;border-radius:999px;background:#eef1f0;color:#38504b;flex-shrink:0}
