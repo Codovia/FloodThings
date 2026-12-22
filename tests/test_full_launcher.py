@@ -108,6 +108,11 @@ def public(origin,pulse,environment):
  def probe(origin,path,method,addresses):return f.local_status(PROXY_PORT,path,method)[0]
  return original(origin,pulse,environment,resolver,probe)
 f.wait_public=public
+# Marks the end of the startup messages: the webhook receipt is saved just before they are printed.
+def announce(*args,**options):
+ print(*args,**options)
+ if args and str(args[0]).startswith('Press Ctrl+C'):(root/'announced').touch()
+f.print=announce
 if '--check' in sys.argv:
  sys.exit(f.main())
 if mode=='local-only':sys.exit(f.main())
@@ -166,6 +171,7 @@ def project(tmp_path):
     before = {name: (tmp_path / name).read_bytes() for name in ['.env', 'database-preserved']}
     processes = []
     def launch(*args):
+        (tmp_path / 'announced').unlink(missing_ok=True)
         child = subprocess.Popen([sys.executable, '-B', str(tmp_path / 'driver.py'), *args], cwd=tmp_path,
                                  env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
         processes.append(child)
@@ -184,10 +190,10 @@ def project(tmp_path):
 
 
 def ready(root, child):
-    receipt = root / 'data/tmp/full_launcher/webhook.json'
+    announced = root / 'announced'
     deadline = time.monotonic() + 8
     while time.monotonic() < deadline:
-        if receipt.exists():
+        if announced.exists():
             return
         if child.poll() is not None:
             pytest.fail('Isolated startup failed: ' + child.communicate()[0])

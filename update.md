@@ -3051,3 +3051,10 @@ Aug 2019 downstream 4 districts (`Bagalkot`, `Yadgir`, `Raichur`, `Kalaburagi`):
 - **Unchanged:** the browser's own permission, the Karnataka check, the accuracy limits, no location guess from the internet address, and nothing stored about the location.
 - **Verification:** frontend `349 passed`; build and bundle budget passed (`109.17 kB` / `150 kB`); full browser suite `84 passed, 8 skipped`. The six files with database-only tests, on a temporary database: `8 passed`. Checked in the running app with a simulated location at 1366x768 and 390x844, with permission allowed and refused.
 - **Limits:** not tried on a real phone. Opening Flood Map directly does not ask for the location. The backend did not change and its tests were not re-run. Not deployed.
+
+
+## 2026-12-22 — Launcher test no longer fails on a slow computer
+
+- **Cause:** GitHub CI failed on `0eea6e1`. `test_complete_startup_signal_cleanup_and_repeat` stopped the launcher as soon as the webhook receipt was saved, which is just before the "verified" message is printed. The launcher itself was not at fault.
+- **Fix:** the test waits for the launcher's last startup message. With a one-second delay added in a separate copy, the old test failed with the same error and the new one passed.
+- **Verification:** launcher tests `17 passed` twice; backend `821 passed, 1 deselected`. No app code changed.
