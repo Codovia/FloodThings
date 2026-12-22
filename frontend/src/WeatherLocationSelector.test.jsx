@@ -30,7 +30,7 @@ function coordinates(lat = '13.34', lon = '74.74') {
 
 // Weather loading for a chosen point (failures, late answers, timeouts, mismatched points) is tested in
 // useWeatherSession.test.jsx and Home's WeatherStrip; these tests cover choosing the point.
-it('clicking the map selects the exact point, redraws the marker and reports missing background tiles', () => {
+it('clicking the map selects the exact point, redraws the marker and reports missing background tiles', async () => {
   const selected = vi.fn()
   const { rerender } = render(<WeatherLocationSelector point={DEFAULT_POINT} onSelect={selected} />)
   coordinates()
@@ -38,8 +38,8 @@ it('clicking the map selects the exact point, redraws the marker and reports mis
   rerender(<WeatherLocationSelector point={{ name: 'Selected map point', kind: 'map', latitude: 13.34, longitude: 74.74 }} onSelect={selected} />)
   expect(state.circleMarker.mock.calls.at(-1)[0]).toEqual([13.34, 74.74])
   expect(state.map.mock.results[0].value.removeLayer).toHaveBeenCalled()
-  act(() => state.tileEvents.load())
-  act(() => state.tileEvents.load())
+  await act(async () => state.tileEvents.load())
+  await act(async () => state.tileEvents.load())
   expect(screen.getByText(/Background tiles are unavailable/)).toBeTruthy()
 })
 
@@ -105,12 +105,12 @@ it('compact name controls start collapsed and point selection uses the map',()=>
  fireEvent.click(screen.getByRole('button',{name:'Change location'}));expect(screen.getByRole('dialog',{name:'Change location'})).toBeTruthy()
  fireEvent.click(screen.getByRole('button',{name:'Close'}));coordinates('14','75');expect(selected).toHaveBeenCalledWith({name:'Selected map point',kind:'map',latitude:14,longitude:75})
 })
-it('home preview shows the real selectable point map without showing coordinate controls',()=>{
+it('home preview shows the real selectable point map without showing coordinate controls',async()=>{
  render(<WeatherLocationSelector compact overview onSelect={vi.fn()}/>);
  expect(screen.getByRole('region',{name:'Weather location selection map'})).toBeTruthy()
  expect(screen.queryByRole('button',{name:'Get point weather'})).toBeNull()
  expect(state.tileLayer.mock.calls[0][0]).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png')
  expect(state.tileLayer.mock.calls[0][1].referrerPolicy).toBe('origin')
- act(() => state.tileEvents.load())
+ await act(async () => state.tileEvents.load())
  expect(state.tileLayer.mock.calls[1][0]).toBe('/api/tiles/karnataka/{z}/{x}/{y}.png')
 })

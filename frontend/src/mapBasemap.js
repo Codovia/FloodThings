@@ -111,7 +111,8 @@ export function addBasemap(leaflet, map, onUnavailable, setting = import.meta.en
     // One lost tile leaves a small gap; it must not replace the whole map.
     tiles.on('tileload', () => { loaded = true; failed = 0 })
     tiles.on('tileerror', () => { if (++failed >= MAX_FAILED_IN_A_ROW) fail() })
-    tiles.on('load', () => { if (!loaded) fail() })  // every visible tile finished and none arrived
+    // Every visible tile finished and none arrived. Leaflet still uses the layer right after this event, so remove it next.
+    tiles.on('load', () => { if (!loaded) queueMicrotask(fail) })
     return tiles
   }
 

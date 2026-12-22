@@ -12,9 +12,12 @@ it('uses real origin only, visible attribution and ordinary cached viewport tile
   expect(tile.addTo).toHaveBeenCalledWith(map)
 })
 
-it('a load that brings no tile removes only the background and never retries or changes providers', () => {
+it('a load that brings no tile removes only the background and never retries or changes providers', async () => {
   let fail; const tile = { addTo: vi.fn().mockReturnThis(), on: vi.fn((event, fn) => fail = fn) }, L = { tileLayer: vi.fn(() => tile) }, map = { removeLayer: vi.fn() }, notice = vi.fn()
   addBasemap(L, map, notice, 'osm'); fail(); fail()
+  // Leaflet reads the layer's map straight after its load event, so the layer must still be there.
+  expect(map.removeLayer).not.toHaveBeenCalled()
+  await Promise.resolve()
   expect(map.removeLayer).toHaveBeenCalledExactlyOnceWith(tile); expect(notice).toHaveBeenCalledTimes(1); expect(L.tileLayer).toHaveBeenCalledTimes(1)
 })
 
@@ -39,17 +42,17 @@ it('mounts the OpenStreetMap geographic map first, without requesting the fallba
   expect(notice).not.toHaveBeenCalled()
 })
 
-it('demotes OSM then self-hosted one-way when no tile arrives, without ever retrying either provider', () => {
+it('demotes OSM then self-hosted one-way when no tile arrives, without ever retrying either provider', async () => {
   const handlers = [], tiles = [], L = { tileLayer: vi.fn(() => { const t = { addTo: vi.fn().mockReturnThis(), on: vi.fn((ev, fn) => { if (ev === 'load') handlers.push(fn) }) }; tiles.push(t); return t }) }, map = { removeLayer: vi.fn() }, notice = vi.fn(), storage = memoryStorage()
   addBasemap(L, map, notice, 'osm', { selfHosted: SELF_HOSTED, storage })
-  handlers[0](); handlers[0]()
+  handlers[0](); handlers[0](); await Promise.resolve()
   expect(map.removeLayer).toHaveBeenCalledExactlyOnceWith(tiles[0])
   expect(Number(storage.getItem('floodpulse.basemap.demoted.osm'))).toBeGreaterThan(0)
   expect(L.tileLayer).toHaveBeenCalledTimes(2)
   expect(L.tileLayer.mock.calls[1][0]).toBe(SELF_HOSTED.url)
   expect(L.tileLayer.mock.calls[1][1]).toMatchObject({ minZoom: 4, minNativeZoom: 6, maxZoom: 12, attribution: SELF_HOSTED.attribution })
   expect(L.tileLayer.mock.calls[1][1].bounds).toBeDefined()
-  handlers[1](); handlers[1]()
+  handlers[1](); handlers[1](); await Promise.resolve()
   expect(map.removeLayer).toHaveBeenCalledTimes(2)
   expect(map.removeLayer).toHaveBeenLastCalledWith(tiles[1])
   expect(Number(storage.getItem('floodpulse.basemap.demoted.self_hosted'))).toBeGreaterThan(0)
@@ -65,10 +68,10 @@ it('does not request OSM within a minute of its failure', () => {
   expect(notice).toHaveBeenCalledTimes(1)
 })
 
-it('an OSM failure writes its time to session storage', () => {
+it('an OSM failure writes its time to session storage', async () => {
   let fail; const tile = { addTo: vi.fn().mockReturnThis(), on: vi.fn((ev, fn) => { if (ev === 'load') fail = fn }) }, L = { tileLayer: vi.fn(() => tile) }, map = { removeLayer: vi.fn() }, notice = vi.fn(), storage = memoryStorage()
   addBasemap(L, map, notice, 'osm', { selfHosted: null, storage })
-  fail()
+  fail(); await Promise.resolve()
   expect(Number(storage.getItem('floodpulse.basemap.demoted.osm'))).toBeGreaterThan(0)
   expect(notice).toHaveBeenCalledTimes(1)
 })
