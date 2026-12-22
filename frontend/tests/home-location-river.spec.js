@@ -1,4 +1,5 @@
 import { withoutLiveRisk } from './liveData.js'
+import {useMyLocation} from './pointSelection.js'
 import {test,expect} from '@playwright/test'
 // Every named GPS/river success below is an isolated fixture, not an actual review.
 async function setup(page,{accuracy=40,delayName=false,river='unsupported'}={}){
@@ -26,20 +27,20 @@ async function setup(page,{accuracy=40,delayName=false,river='unsupported'}={}){
  });await withoutLiveRisk(page);return {calls,release:()=>release?.()}
 }
 test('accepted precise GPS gets a verified fixture name without snapping or duplicate weather calls',async({page})=>{
- const {calls}=await setup(page);await page.goto('/');await expect(page.getByRole('heading',{name:'TEST ONLY GPS town, TEST ONLY context',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'27 °C',exact:true})).toBeVisible()
+ const {calls}=await setup(page);await page.goto('/');await useMyLocation(page);await expect(page.getByRole('heading',{name:'TEST ONLY GPS town, TEST ONLY context',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'27 °C',exact:true})).toBeVisible()
  expect(calls.weather).toEqual(['?latitude=13.4&longitude=74.7']);expect(calls.names).toBe(1);expect(calls.rivers).toBe(0);await expect(page.locator('.home-river-line')).toHaveCount(0);expect(await page.evaluate(()=>window.__gpsOptions)).toEqual({enableHighAccuracy:true,timeout:10000,maximumAge:0})
  await expect(page.locator('.imd-card')).toBeVisible()
 })
 test('279949-metre GPS accuracy keeps statewide fallback when network provider is unavailable',async({page})=>{
- const {calls}=await setup(page,{accuracy:279949});await page.goto('/');await expect(page.getByRole('heading',{name:'Approximate location — select your town'})).toBeVisible();expect(calls).toEqual({weather:[],names:0,rivers:0});await expect(page.locator('.home-flood-map path[fill="#286ba4"]')).toHaveCount(0)
+ const {calls}=await setup(page,{accuracy:279949});await page.goto('/');await useMyLocation(page);await expect(page.getByRole('heading',{name:'Approximate location — select your town'})).toBeVisible();expect(calls).toEqual({weather:[],names:0,rivers:0});await expect(page.locator('.home-flood-map path[fill="#286ba4"]')).toHaveCount(0)
  await page.getByRole('button',{name:'Search districts and localities'}).click();await page.getByLabel('Karnataka district',{exact:true}).selectOption('nic:udupi.nic.in');await page.getByRole('button',{name:/^Kundapur — Udupi/}).click();await expect(page.getByRole('heading',{name:'Kundapur, Udupi',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'27 °C',exact:true})).toBeVisible();expect(calls.weather).toEqual(['?latitude=13.6250993&longitude=74.6915722'])
 })
 test('manual town overrides a late geocoding response without altering its weather coordinates',async({page})=>{
- const {calls,release}=await setup(page,{delayName:true});await page.goto('/');await expect(page.getByRole('heading',{name:'GPS-selected point',exact:true})).toBeVisible()
+ const {calls,release}=await setup(page,{delayName:true});await page.goto('/');await useMyLocation(page);await expect(page.getByRole('heading',{name:'GPS-selected point',exact:true})).toBeVisible()
  await page.getByRole('button',{name:'Search districts and localities'}).click();await page.getByLabel('Karnataka district',{exact:true}).selectOption('nic:udupi.nic.in');await page.getByRole('button',{name:/^Kundapur — Udupi/}).click();release();await expect(page.getByRole('heading',{name:'Kundapur, Udupi',exact:true})).toBeVisible();expect(calls.weather.at(-1)).toBe('?latitude=13.6250993&longitude=74.6915722');await expect(page.getByRole('heading',{name:'TEST ONLY GPS town, TEST ONLY context',exact:true})).toHaveCount(0)
 })
 test('Home never requests or draws a river outlook, even if the API would answer',async({page})=>{
- const {calls}=await setup(page,{river:'verified'});await page.goto('/');await expect(page.getByRole('heading',{name:'27 °C',exact:true})).toBeVisible()
+ const {calls}=await setup(page,{river:'verified'});await page.goto('/');await useMyLocation(page);await expect(page.getByRole('heading',{name:'27 °C',exact:true})).toBeVisible()
  await expect(page.locator('.home-river-line')).toHaveCount(0);await expect(page.locator('.home-flood-map path[stroke="#6951a3"]')).toHaveCount(0);expect(calls.rivers).toBe(0);await expect(page.locator('.imd-card')).toBeVisible()
 })
 
@@ -47,14 +48,13 @@ test('kilometre-accuracy GPS loads actual selected-point weather and an approxim
  const {calls}=await setup(page,{accuracy:1200})
  await page.route('**/api/location/provider',route=>route.fulfill({json:{provider:'BigDataCloud'}}))
  await page.route('https://api.bigdatacloud.net/**',route=>route.fulfill({json:{city:'TEST ONLY approximate town',countryCode:'IN',lookupSource:'coordinates',latitude:13.4,longitude:74.7}}))
- await page.goto('/');await expect(page.getByRole('heading',{name:'TEST ONLY approximate town',exact:true})).toBeVisible()
+ await page.goto('/');await useMyLocation(page);await expect(page.getByRole('heading',{name:'TEST ONLY approximate town',exact:true})).toBeVisible()
  await expect(page.getByRole('heading',{name:'27 °C',exact:true})).toBeVisible();expect(calls.weather).toEqual(['?latitude=13.4&longitude=74.7'])
  await expect(page.getByText(/Town name is approximate \(BigDataCloud\)/)).toBeVisible()
 })
-test('coarse GPS can use a clearly marked network estimate for weather but never river context',async({page})=>{
+test('coarse GPS never falls back to a network estimate, for weather or river context',async({page})=>{
  const {calls}=await setup(page,{accuracy:279949})
- await page.route('https://api.bigdatacloud.net/**',route=>{expect(new URL(route.request().url()).searchParams.has('latitude')).toBe(false);return route.fulfill({json:{city:'TEST ONLY network town',countryCode:'IN',lookupSource:'ipGeolocation',latitude:13.3,longitude:74.6}})})
- await page.goto('/');await expect(page.getByRole('heading',{name:'TEST ONLY network town',exact:true})).toBeVisible()
- await expect(page.getByRole('heading',{name:'27 °C',exact:true})).toBeVisible();expect(calls.weather).toEqual(['?latitude=13.3&longitude=74.6']);expect(calls.rivers).toBe(0)
- await expect(page.getByText(/Approximate network city estimate/)).toBeVisible()
+ let lookups=0;await page.route('https://api.bigdatacloud.net/**',route=>{lookups++;return route.fulfill({json:{city:'TEST ONLY network town',countryCode:'IN',lookupSource:'ipGeolocation',latitude:13.3,longitude:74.6}})})
+ await page.goto('/');await useMyLocation(page);await expect(page.getByRole('heading',{name:'Approximate location — select your town'})).toBeVisible()
+ await expect(page.getByText(/this browser fix is not used/)).toBeVisible();await expect(page.getByRole('heading',{name:'TEST ONLY network town'})).toHaveCount(0);expect(calls).toEqual({weather:[],names:0,rivers:0});expect(lookups).toBe(0)
 })

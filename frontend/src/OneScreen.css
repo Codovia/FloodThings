@@ -499,3 +499,13 @@ html[data-fit=scroll] .bottom-nav{position:sticky;bottom:0;z-index:1000}
  .app-header .header-inner{flex-wrap:nowrap}
  .app-header .primary-nav{width:auto;gap:0}
 }
+/* No open shelter: empty notice, emergency numbers and the unverified facilities share one screen. */
+.page-shelters .shelter-empty{padding:10px 12px;margin:4px 0}
+.page-shelters .osm-fallback{margin:6px 0 0;padding:6px 10px}
+.page-shelters .osm-fallback h3{font-size:.85rem;margin:0}
+.page-shelters .osm-fallback>p{margin:2px 0;font-size:.72rem}
+.page-shelters .osm-fallback-list{margin:4px 0 0;gap:4px;font-size:.8rem}
+.page-shelters .osm-fallback-list li{padding-top:4px}
+.page-shelters .osm-fallback-meta{font-size:.74rem}
+/* Phones: the list shows the numbers only; what each one is for is in the Help tab. */
+@media (max-width:1099px){ .page-shelters .panel-list .official-help li span{display:none} }

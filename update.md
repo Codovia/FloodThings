@@ -2988,3 +2988,14 @@ Aug 2019 downstream 4 districts (`Bagalkot`, `Yadgir`, `Raichur`, `Kalaburagi`):
 - **Verification:** backend `821 passed, 1 deselected`; frontend `343 passed`; production build and bundle budget passed (`108.74 kB` / `150 kB`); checked in the running local app.
 - **Known failures:** the Playwright suite fails 56 tests on the untouched `b4df68e`. A run partway through this work had 55 failures, none new. The full suite was not re-run on the final code; `ui-repair.spec.js` was, with the same 3 failures as before.
 - Not deployed.
+
+
+## 2026-12-22 — Browser tests repaired; blank Shelters map and two phone layout faults fixed
+
+- **Shelters map was blank on laptops** (found by the browser tests, never released): the Task 1d wrapper around the map had no height. The fallback outline is now drawn inside the map, so no wrapper is needed. The wireframe test now measures the map itself.
+- **Shelters on phones:** with no open shelter, the page no longer needs scrolling at 390x844. Unverified OpenStreetMap facilities are shown one per page, the empty facilities box is hidden, and the list tab shows emergency numbers only (what each is for is in the Help tab).
+- **Home on phones:** the three location controls share one row, which gives the map back 50 px.
+- **Tests brought up to date** with the December behaviour: Home asks for GPS only when the button is pressed (now asserted, including after a reload), a point outside Karnataka is refused, coarse GPS never uses a network estimate, new headings, pages that load on demand.
+- **Verification:** the full browser suite ran once, giving `82 passed, 1 failed, 8 skipped` (it was 55 failed on the previous commit). The failure was the test ending during a request; fixed, then that test and two others passed 5 times each. Frontend `343 passed`, build and bundle budget passed, backend `821 passed, 1 deselected`.
+- **Limits:** the 8 skipped tests need a disposable database and were not run. With a location set and no open shelter, Shelters still scrolls on short phones (390x700, 320x720); nothing is hidden. GitHub CI does not run the browser tests.
+- Not deployed.

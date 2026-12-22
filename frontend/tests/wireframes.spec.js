@@ -18,9 +18,12 @@ test('sketches 1-3 have information left and a dominant map right at both deskto
   for(const route of ['/','/shelters']){
    // Home uses its own status/map grid (and now holds the weather); Shelters uses the shared workspace.
    await page.goto(route);const information=page.locator(route==='/'?'.home-essential-status':'.workspace-information'),map=page.locator(route==='/'?'.home-map-stage':'.workspace-map')
+   if(route==='/')await expect(page.locator('.home-flood-map')).toBeVisible()  // the map replaces its loading box
    await expect(map).toBeVisible();const left=await information.boundingBox(),right=await map.boundingBox()
    expect(right.x).toBeGreaterThan(left.x+left.width);expect(right.width).toBeGreaterThan(left.width)
    expect(right.height).toBeGreaterThan(350)
+   // The map itself, not only the panel around it: a collapsed map once left an empty white panel.
+   expect((await page.locator(route==='/'?'.home-flood-map':'.shelter-map').boundingBox()).height).toBeGreaterThan(300)
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
    await page.waitForTimeout(1600);expect(await expectOneScreen(page),`${route} ${size.width}`).toEqual({page:0,width:0,scrolls:0,outside:0})
   }
@@ -43,7 +46,7 @@ test('district selection survives all public routes; a historical cell never cha
  await expect(page.getByText('No currently verified open shelters are available in this directory.')).toBeVisible()
  // An old /weather link opens Home; the district filter is kept and no weather point is invented.
  await page.evaluate(()=>{history.pushState(null,'','/weather');dispatchEvent(new PopStateEvent('popstate'))});await expect(page).toHaveURL(/\/$/)
- await expect(page.getByRole('heading',{name:'Karnataka statewide view',exact:true})).toBeVisible();expect(weatherRequests).toBe(0)
+ await expect(page.getByRole('heading',{name:'Udupi',exact:true})).toBeVisible();expect(weatherRequests).toBe(0)
  await expect(page.getByRole('button',{name:'Run experimental rainfall model'})).toHaveCount(0)
 })
 test('mobile splits Home into Warnings/Risk/Map tabs, and exposes honest warning and hazard states',async({page})=>{

@@ -1,5 +1,6 @@
 import { withoutLiveRisk } from './liveData.js'
 import { openTab, expectOneScreen } from './oneScreen.js'
+import {useMyLocation} from './pointSelection.js'
 import {test,expect} from '@playwright/test'
 import {readFileSync} from 'node:fs'
 // Recorded response supplies format/values; routing and GPS are isolated TEST fixtures.
@@ -31,7 +32,7 @@ async function setup(page,missing=false){
  });await withoutLiveRisk(page);return calls
 }
 for(const viewport of [{width:1366,height:768},{width:1600,height:900},{width:1920,height:1080},{width:390,height:844}])test(`current weather and hourly rainfall preserve ${viewport.width}x${viewport.height} workspace`,async({page})=>{
- const calls=await setup(page);await page.setViewportSize(viewport);await page.goto('/')
+ const calls=await setup(page);await page.setViewportSize(viewport);await page.goto('/');await useMyLocation(page)
  await expect(page.getByRole('heading',{name:'35.5 °C',exact:true})).toBeVisible()
  await expect(page.getByLabel('Current weather and rain')).toContainText('0 mm rain forecast in the next 24 h')
  // Phones show temperature and rain only; humidity, wind and the time window are laptop details.
@@ -54,6 +55,6 @@ for(const viewport of [{width:1366,height:768},{width:1600,height:900},{width:19
  await expect(page.getByRole('heading',{name:'35.5 °C',exact:true})).toBeVisible();expect(calls).toHaveLength(1)
 })
 test('one null hour makes the whole total unavailable while keeping valid current weather',async({page})=>{
- await setup(page,true);await page.goto('/');await expect(page.getByLabel('Current weather and rain')).toContainText('Unavailable rain forecast in the next 24 h');await expect(page.getByRole('heading',{name:'35.5 °C',exact:true})).toBeVisible();await page.getByRole('button',{name:'Data sources & privacy'}).click();await expect(page.getByText(/Exactly 24 ordered, consecutive one-hour intervals/)).toBeVisible()
+ await setup(page,true);await page.goto('/');await useMyLocation(page);await expect(page.getByLabel('Current weather and rain')).toContainText('Unavailable rain forecast in the next 24 h');await expect(page.getByRole('heading',{name:'35.5 °C',exact:true})).toBeVisible();await page.getByRole('button',{name:'Data sources & privacy'}).click();await expect(page.getByText(/Exactly 24 ordered, consecutive one-hour intervals/)).toBeVisible()
  await expect(page.locator('#risk-area-title')).toHaveText('Flood & drainage risk · next 24 h')
 })

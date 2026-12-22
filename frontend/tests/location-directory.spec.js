@@ -1,6 +1,6 @@
 import { withoutLiveRisk } from './liveData.js'
 import { openTab } from './oneScreen.js'
-import { choosePlaceForHome, GPS_POINT_NAME } from './pointSelection.js'
+import { choosePlaceForHome, goInApp, letPageAppear, GPS_POINT_NAME } from './pointSelection.js'
 import { expect, test } from '@playwright/test'
 
 // Directory endpoints and map geography are genuine retained public records.
@@ -12,7 +12,7 @@ const body = (point, retrieved) => ({ status: 'available', location: point, retr
 // Home (which now shows the weather) has the place search as a button; it closes after each choice and lists four results per page.
 const open = async page => {
   if (!await page.getByRole('button', { name: 'Close place search' }).count()) await page.getByRole('button', { name: 'Search districts and localities' }).click()
-  await expect(page.getByLabel('Karnataka district')).toBeEnabled()
+  await expect(page.getByLabel('Karnataka district',{exact:true})).toBeEnabled()
 }
 async function locality(page, name) {
   const list = page.getByRole('list', { name: 'District localities' }), target = list.getByRole('button', { name: new RegExp(`^${name} —`) })
@@ -25,6 +25,7 @@ async function locality(page, name) {
 const choose = async (page, name) => { await open(page); await (await locality(page, name)).click() }
 const homeMap = page => page.getByRole('region', { name: 'Karnataka emergency map' })
 const selectedMarker = page => homeMap(page).locator('path[fill="#087e7c"]')   // Home map's selected-place marker
+const openShelters = async page => { await goInApp(page, '/shelters'); await letPageAppear(page) }
 async function weatherDetails(page, text) {
   await page.getByRole('button', { name: 'Details' }).click()
   const dialog = page.getByRole('dialog', { name: 'Weather details & sources' })
@@ -57,8 +58,8 @@ test('real district/locality directory selects exact OSM points, recenters Leafl
   const errors = []; page.on('pageerror',e=>errors.push(e.message)); let calls=0
   page.on('request',r=>{ if(new URL(r.url()).pathname==='/api/weather') calls++ })
   await page.goto('/'); await open(page)
-  await expect(page.getByLabel('Karnataka district').locator('option')).toHaveCount(32)
-  await page.getByLabel('Karnataka district').selectOption('nic:udupi.nic.in')
+  await expect(page.getByLabel('Karnataka district',{exact:true}).locator('option')).toHaveCount(32)
+  await page.getByLabel('Karnataka district',{exact:true}).selectOption('nic:udupi.nic.in')
   await expect(page.getByRole('status',{name:'District locality results'})).toContainText('5 locality records')
   await expect(page.getByRole('list',{name:'District localities'}).getByRole('button')).toHaveCount(4)
   expect(calls).toBe(0)   // no weather before a place is chosen
@@ -83,7 +84,7 @@ test('real district/locality directory selects exact OSM points, recenters Leafl
 
 test('v2 settlement expansion preserves stable Kundapur identity and cross-district weather freshness', async ({ page }) => {
   const requests=[]; page.on('request',r=>{if(new URL(r.url()).pathname==='/api/weather') requests.push(r.url())})
-  await page.goto('/'); await open(page); await page.getByLabel('Karnataka district').selectOption('nic:udupi.nic.in')
+  await page.goto('/'); await open(page); await page.getByLabel('Karnataka district',{exact:true}).selectOption('nic:udupi.nic.in')
   await expect(page.getByText(/5 localities/)).toBeVisible()
   await choose(page,'Kundapur')
   await expect(page.getByRole('heading',{name:'Kundapur, Udupi',exact:true})).toBeVisible()
@@ -92,7 +93,7 @@ test('v2 settlement expansion preserves stable Kundapur identity and cross-distr
   await expect(page.getByRole('heading',{name:'Saligrama, Udupi',exact:true})).toBeVisible()
   await weatherDetails(page,'Requested point: 13.4977795')
   await page.clock.fastForward(60*60*1000)
-  await open(page); await page.getByLabel('Karnataka district').selectOption('nic:dk.nic.in')
+  await open(page); await page.getByLabel('Karnataka district',{exact:true}).selectOption('nic:dk.nic.in')
   await expect(page.getByRole('heading',{name:'Saligrama, Udupi',exact:true})).toBeVisible()
   await choose(page,'Mangaluru')
   await expect(page.getByRole('heading',{name:'Mangaluru, Dakshina Kannada',exact:true})).toBeVisible()
@@ -112,7 +113,7 @@ test('mobile alias search selects real Mangaluru and disabled Kaup explains unav
   const result=page.getByRole('list',{name:'Place search results'}).getByRole('button',{name:/^Mangaluru — Dakshina Kannada/})
   await expect(result).toBeVisible(); await result.focus(); await page.keyboard.press('Enter')
   await expect(page.getByRole('heading',{name:'Mangaluru, Dakshina Kannada',exact:true})).toBeVisible()
-  await open(page); await page.getByLabel('Karnataka district').selectOption('nic:udupi.nic.in')
+  await open(page); await page.getByLabel('Karnataka district',{exact:true}).selectOption('nic:udupi.nic.in')
   const disabled=await locality(page,'Kaup')
   await expect(disabled).toBeDisabled(); await expect(disabled).toHaveAttribute('aria-describedby',/unavailable-district-udupi-admin:municipality:kaup$/);const description=await disabled.getAttribute('aria-describedby');await expect(page.locator('[id='+JSON.stringify(description)+']')).toContainText('settlement-node coordinate was not reviewed')
   await expect(page.getByText(/settlement-node coordinate was not reviewed/)).toBeVisible()
@@ -125,14 +126,14 @@ test('keyboard global search, district filtering, empty states and mobile focus 
   await page.setViewportSize({width:390,height:844}); await page.goto('/')
   const button = page.getByRole('button',{name:'Search districts and localities'})
   await button.focus(); await page.keyboard.press('Enter')
-  await expect(page.getByLabel('Karnataka district')).toBeEnabled()
+  await expect(page.getByLabel('Karnataka district',{exact:true})).toBeEnabled()
   await page.getByLabel('Search districts or localities').fill('Karkala'); await page.clock.fastForward(250)
   const result = page.getByRole('list',{name:'Place search results'}).getByRole('button',{name:/^Karkala —/})
   await expect(result).toBeVisible(); await result.focus(); await page.keyboard.press('Enter')
   await expect(page.getByRole('heading',{name:'Karkala, Udupi'})).toBeVisible()
   await open(page); const search = page.getByLabel('Search localities in Udupi'); await search.fill('Unlisted'); await page.clock.fastForward(250)
   await expect(page.getByRole('status',{name:'District locality results'})).toContainText('No verified localities')
-  await page.getByLabel('Karnataka district').selectOption('nic:ballari.nic.in')
+  await page.getByLabel('Karnataka district',{exact:true}).selectOption('nic:ballari.nic.in')
   await expect(page.getByText(/a district alone has no single weather point/)).toBeVisible()
   await expect(page.getByRole('heading',{name:'Karkala, Udupi'})).toBeVisible()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
@@ -145,18 +146,18 @@ test('directory unavailable and locality provider failure preserve manual recove
   await page.goto('/'); await page.getByRole('button',{name:'Search districts and localities'}).click()
   await expect(page.getByRole('alert',{name:'Location directory error'})).toContainText('Controlled directory outage')
   await page.unroute('**/api/locations/districts'); await page.getByRole('button',{name:'Retry location search'}).click()
-  await expect(page.getByLabel('Karnataka district')).toBeEnabled(); await page.getByLabel('Karnataka district').selectOption('nic:udupi.nic.in')
+  await expect(page.getByLabel('Karnataka district',{exact:true})).toBeEnabled(); await page.getByLabel('Karnataka district',{exact:true}).selectOption('nic:udupi.nic.in')
   await page.route('**/api/weather?**',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({status:'unavailable',message:'Controlled provider failure'})}))
   await choose(page,'Karkala'); await expect(page.getByText(/Controlled provider failure/)).toBeVisible()
   await expect(page.getByRole('heading',{name:'Karkala, Udupi'})).toBeVisible(); await expect(page.getByText('27 °C',{exact:true})).toHaveCount(0)
 
-  await choosePlaceForHome(page,14,75); await expect(page.getByRole('heading',{name:GPS_POINT_NAME})).toBeVisible()
+  await openShelters(page); await choosePlaceForHome(page,14,75); await expect(page.getByRole('heading',{name:GPS_POINT_NAME})).toBeVisible()
 })
 
 test('late locality weather cannot overwrite newer locality during point switching', async ({ page }) => {
   let release
   await page.route('**/api/weather?latitude=13.2145414&longitude=74.9951861',async route=>{ await new Promise(resolve=>{release=resolve}); try { await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({...body({latitude:13.2145414,longitude:74.9951861},'2026-10-08T06:00:00Z'),current:{temperature_c:99}})}) } catch {} })
-  await page.goto('/'); await open(page); await page.getByLabel('Karnataka district').selectOption('nic:udupi.nic.in')
+  await page.goto('/'); await open(page); await page.getByLabel('Karnataka district',{exact:true}).selectOption('nic:udupi.nic.in')
   const old=page.waitForRequest(r=>r.url().includes('latitude=13.2145414'))
   await choose(page,'Karkala'); await old; await choose(page,'Udupi')
   await expect(page.getByRole('heading',{name:'Udupi, Udupi'})).toBeVisible(); await expect(page.getByText('27 °C',{exact:true})).toBeVisible()
@@ -170,7 +171,7 @@ test('database directory outage leaves manual point weather and seven-day freshn
   await expect(page.getByRole('alert',{name:'Location directory error'})).toContainText('Location database is unavailable')
 
   const request=page.waitForRequest(r=>r.url().includes('latitude=14&longitude=75'))
-  await choosePlaceForHome(page,14,75); await request
+  await openShelters(page); await choosePlaceForHome(page,14,75); await request
   await expect(page.getByRole('heading',{name:GPS_POINT_NAME})).toBeVisible()
   await expect(page.getByRole('list',{name:'Daily weather forecasts'}).getByRole('article')).toHaveCount(7)
   await expect(page.getByRole('status',{name:'Weather data freshness'})).toHaveAttribute('data-freshness','fresh')

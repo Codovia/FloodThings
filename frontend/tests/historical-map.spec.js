@@ -22,7 +22,7 @@ test('both event geometries match exported coordinates and Leaflet draws every r
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/flood-map')
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Karnataka statewide view' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Choose your Karnataka district' })).toBeVisible()
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Flood Map' }).click()
   await expect(page.getByRole('heading', { name: 'Karnataka Flood Intelligence' })).toBeVisible()
   await page.getByLabel('Go to district', { exact: true }).selectOption('nic:udupi.nic.in')

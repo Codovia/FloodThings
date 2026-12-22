@@ -55,6 +55,7 @@ test('keyboard navigation, disclosure focus and enlarged-text reflow remain usab
  await expect(report).toBeFocused();await page.keyboard.press('Enter')
  await expect(page.locator('h1')).toBeFocused();await expect(page).toHaveTitle('Report an incident · FloodPulse')
  // Emergency numbers come first, then the step tabs, then "1. Your location" controls, in reading order.
+ await expect(page.getByRole('link',{name:'112'})).toBeVisible()  // the page loads on demand
  await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:'112'})).toBeFocused()
  await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:'080-1070'})).toBeFocused()
  await page.keyboard.press('Tab');await expect(page.getByRole('tab',{name:'1 Location'})).toBeFocused()

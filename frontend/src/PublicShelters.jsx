@@ -82,7 +82,7 @@ export default function PublicShelters({point=null,active,overview=false,mapTarg
   // Nearest first; shelters without a distance keep their directory order at the end.
   const ordered=data?data.shelters.map((s,i)=>[s,i]).sort(([a,i],[b,j])=>(a.straight_line_km??Infinity)-(b.straight_line_km??Infinity)||i-j).map(([s])=>s):[]
   const focus=ordered.find(s=>s.id===selected)||null
-  const paged=usePaged(ordered,PER_PAGE)
+  const paged=usePaged(ordered,PER_PAGE),osmPaged=usePaged(osmFallback.facilities,PER_PAGE)
   // A pin on the map opens that shelter's card; "Show on map" on a card switches phones to the map.
   function select(id,fromMap=false){setSelected(id);const index=ordered.findIndex(s=>s.id===id);if(fromMap){if(index>=0)paged.setPage(Math.floor(index/(PER_PAGE)));setTab('list')}else setTab('map')}
   const pins=ordered.map((s,i)=>({...s,label:String(i+1),name:`${i+1}. ${s.name} · ${s.available_capacity} places free`,tone:s.available_capacity<Math.max(10,s.capacity*0.15)?'limited':'ok'}))
@@ -240,18 +240,19 @@ export default function PublicShelters({point=null,active,overview=false,mapTarg
     </div>
     {/* Laptop: list here, map in the right-hand panel. Phone: Shelters | Map | Help tabs. */}
     <ScreenTabs className="shelter-tabs" label="Shelter sections" active={tab} onActive={setTab} tabs={[
-      {id:'list',label:'Shelters',content:<>{listView}{emptyShelters&&<><OfficialHelp prominent/><section className="osm-fallback" aria-labelledby="osm-fallback-title">
+      {id:'list',label:'Shelters',content:<>{listView}{emptyShelters&&<><OfficialHelp prominent/>{(osmFallback.status!=='available'||osmFallback.facilities.length>0)&&<section className="osm-fallback" aria-labelledby="osm-fallback-title">
         <h3 id="osm-fallback-title">{STRINGS.shelters.osmHeading}</h3>
         <p className="muted">{STRINGS.shelters.osmNote}</p>
         {osmFallback.status==='loading'&&<p role="status">Loading nearby OSM emergency facilities…</p>}
         {osmFallback.status==='unavailable'&&<p role="status">{STRINGS.shelters.osmUnavailable}</p>}
-        {osmFallback.status==='available'&&osmFallback.facilities.length>0&&<ul className="osm-fallback-list" aria-label="Unverified OSM emergency facilities">{osmFallback.facilities.map(f=><li key={f.id}>
+        {osmFallback.status==='available'&&osmFallback.facilities.length>0&&<ul className="osm-fallback-list" aria-label="Unverified OSM emergency facilities">{osmPaged.items.map(f=><li key={f.id}>
           <div className="osm-fallback-head"><strong>{f.name}</strong><span className="osm-fallback-badge">{STRINGS.shelters.osmUnverifiedBadge}</span></div>
           <span className="osm-fallback-meta">{f.category_label}{f.district_name?` · ${f.district_name}`:''}{Number.isFinite(f.straight_line_km)?` · ${f.straight_line_km.toFixed(1)} km straight-line`:''}{f.phone?` · ${f.phone}`:''}</span>
           {f.address&&<span className="osm-fallback-meta">{f.address}</span>}
           {f.directions_url&&<a href={f.directions_url} target="_blank" rel="noopener noreferrer">{STRINGS.shelters.osmDirections}</a>}
         </li>)}</ul>}
-      </section></>}{!emptyShelters&&wide&&<OfficialHelp/>}{wide&&!(data?.shelters.length>0)&&<div className="shelter-limits"><Popup label="Limitations" title="Availability and navigation limitations">{limits}</Popup></div>}</>},
+        <Pager paged={osmPaged} label="More emergency facilities"/>
+      </section>}</>}{!emptyShelters&&wide&&<OfficialHelp/>}{wide&&!(data?.shelters.length>0)&&<div className="shelter-limits"><Popup label="Limitations" title="Availability and navigation limitations">{limits}</Popup></div>}</>},
       !mapTarget&&{id:'map',label:'Map',content:enabled?<div className="shelter-inline-map">{mapView}</div>:null},
       !wide&&{id:'help',label:'Help',content:<><OfficialHelp prominent={!!data&&!data.shelters.length}/><div className="shelter-limits"><Popup label="Availability and navigation limitations" title="Availability and navigation limitations">{limits}</Popup></div></>},
     ]}/>

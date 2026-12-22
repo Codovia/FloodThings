@@ -227,10 +227,13 @@ it('Task 1g (D5): empty shelter state shows emergency contacts and unverified OS
  })
  render(<PublicShelters point={point} active districtId="nic:udupi.nic.in"/>)
  await screen.findByText('Udupi Town Police Station')
- expect(screen.getByText('Udupi Fire Station')).toBeTruthy()
- expect(screen.getAllByText(/OSM · unverified/)).toHaveLength(2)
- expect(screen.getByText(/0.8 km straight-line/)).toBeTruthy()
- expect(screen.getByText(/1.9 km straight-line/)).toBeTruthy()
- expect(screen.getAllByRole('link',{name:'Map directions (unverified)'})).toHaveLength(2)
+ // One facility per page, each labelled unverified with its distance and directions.
+ for(const [name,distance] of [['Udupi Town Police Station',/0.8 km straight-line/],['Udupi Fire Station',/1.9 km straight-line/]]){
+  if(name==='Udupi Fire Station')fireEvent.click(screen.getByRole('button',{name:'Next ›'}))
+  expect(screen.getByText(name)).toBeTruthy()
+  expect(screen.getAllByText(/OSM · unverified/)).toHaveLength(1)
+  expect(screen.getByText(distance)).toBeTruthy()
+  expect(screen.getAllByRole('link',{name:'Map directions (unverified)'})).toHaveLength(1)
+ }
  expect(screen.getAllByRole('link',{name:/^(112|080-1070|1077|108)$/}).length).toBeGreaterThanOrEqual(3)
 })

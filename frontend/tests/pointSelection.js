@@ -1,9 +1,13 @@
 // Controlled GPS replaces retired public coordinate-form steps. No provider call.
+// Home asks the browser for a position only when the visitor presses this button, never by itself.
+export async function useMyLocation(page) { await page.getByRole('button',{name:'Use my location'}).click() }
 export async function selectPoint(page,latitude,longitude) {
  await page.context().grantPermissions(['geolocation'])
  await page.context().setGeolocation({latitude,longitude,accuracy:40})
  // "Change location" is a popup; it closes by itself once GPS sets the point.
  const change=page.getByRole('button',{name:'Change location'})
+ // Pages load on demand: wait until this one has its location control.
+ await change.or(page.getByRole('button',{name:'Use my GPS location'})).first().waitFor()
  if(await change.count() && !await page.getByRole('button',{name:'Use my GPS location'}).isVisible())await change.click()
  await page.getByRole('button',{name:'Use my GPS location'}).click()
 }
@@ -13,6 +17,9 @@ export async function selectPoint(page,latitude,longitude) {
 export async function goInApp(page, path) {
  await page.evaluate(next => { window.history.pushState(null, '', next); window.dispatchEvent(new PopStateEvent('popstate')) }, path)
 }
+// For tests that pause the page clock: React spaces out loading states with timers, so a page that has just
+// been downloaded stays on "Loading…" until the clock moves.
+export const letPageAppear = page => page.clock.fastForward(1000)
 export async function choosePlaceForHome(page, latitude, longitude) {
  // Set the position first: Shelters may locate on its own as soon as it opens, and must find the same point.
  await page.context().grantPermissions(['geolocation']); await page.context().setGeolocation({ latitude, longitude, accuracy: 40 })

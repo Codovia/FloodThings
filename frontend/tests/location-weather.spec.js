@@ -1,6 +1,6 @@
 import { withoutLiveRisk } from './liveData.js'
 import { openTab } from './oneScreen.js'
-import { choosePlaceForHome } from './pointSelection.js'
+import { choosePlaceForHome, useMyLocation as pressUseMyLocation } from './pointSelection.js'
 import { expect, test } from '@playwright/test'
 
 // Controlled weather fixtures stay in browser memory. Existing historical/GIS endpoints use real local datasets;
@@ -14,7 +14,7 @@ const requested = url => url.searchParams.has('latitude') ? { latitude: Number(u
 const days = page => page.getByRole('list', { name: 'Daily weather forecasts' }).getByRole('article')
 async function useMyLocation(page, context, latitude, longitude) {
   await context.grantPermissions(['geolocation']); await context.setGeolocation({ latitude, longitude, accuracy: 40 })
-  await page.getByRole('button', { name: 'Use my location' }).click()
+  await pressUseMyLocation(page)
 }
 
 test.beforeEach(async ({ page }) => {
@@ -29,7 +29,7 @@ test.beforeEach(async ({ page }) => {
 test('GPS and map selection on Home drive weather requests, and unavailable values remain honest', async ({ page, context }) => {
   const errors = []; page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Karnataka statewide view' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Choose your Karnataka district' })).toBeVisible()
   const request = page.waitForRequest(r => r.url().includes('/api/weather?latitude=13.3419169&longitude=74.7473232'))
   await useMyLocation(page, context, 13.3419169, 74.7473232); await request
   await expect(page.getByRole('heading', { name: 'GPS-selected point', exact: true })).toBeVisible()
@@ -53,7 +53,7 @@ test('GPS and map selection on Home drive weather requests, and unavailable valu
 test('mobile GPS permission denial leaves place choice open and shows an explicit weather failure', async ({ page, context }) => {
   await context.clearPermissions()
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/')
+  await page.goto('/'); await pressUseMyLocation(page)
   await expect(page.getByText(/Location permission was denied/)).toBeVisible()
   await page.route('**/api/weather?**', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ status: 'unavailable', message: 'Controlled provider outage' }) }))
   await choosePlaceForHome(page, 13.34, 74.74)
@@ -67,7 +67,7 @@ test('seven-day forecasts keep their order after GPS, another place and refresh 
   await context.grantPermissions(['geolocation'])
   await context.setGeolocation({ latitude: 13.34, longitude: 74.74, accuracy: 40 })
   const first = page.waitForRequest(r => r.url().includes('/api/weather?latitude=13.34&longitude=74.74'))
-  await page.goto('/'); await first   // Home asks for the location once on the first visit
+  await page.goto('/'); await pressUseMyLocation(page); await first
   const dates = Array.from({ length: 7 }, (_, i) => `2026-10-${String(8 + i).padStart(2, '0')}`)
   // Phones page the forecast instead of scrolling: four days, then the remaining three.
   async function allSevenInOrder() {
