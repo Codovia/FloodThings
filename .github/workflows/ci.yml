@@ -27,7 +27,21 @@ jobs:
       # Deselect the two offline-retraining / raw-archive validation tests that require
       # gitignored data/raw and data/working; artifact SHA-256 immutability still runs via
       # test_release_manifest_and_model_artifact_remain_immutable.
-      - run: python -B -m pytest backend/tests tests -q -k 'not test_real_training_reproduction_chronological_split_and_actual_metrics and not test_saved_model_sources_features_and_holdout_without_refitting'
+      - run: python -B -m pytest backend/tests tests -q -k 'not test_real_training_reproduction_chronological_split_and_actual_metrics and not test_saved_model_sources_features_and_holdout_without_refitting' --tb=short --junitxml=/tmp/pytest.xml
+      - name: Emit pytest failure annotations
+        if: failure()
+        run: |
+          python - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          p = pathlib.Path('/tmp/pytest.xml')
+          if p.is_file():
+              for tc in ET.parse(p).iter('testcase'):
+                  for node in (*tc.findall('failure'), *tc.findall('error')):
+                      msg = ((node.get('message') or '') + '\n' + (node.text or '')).strip()
+                      msg = msg.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')[:1500]
+                      title = f"{tc.get('classname', '')}.{tc.get('name', '')}"
+                      print(f"::error title={title}::{msg}")
+          PY
   frontend:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
