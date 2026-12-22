@@ -1,6 +1,6 @@
 import { withoutLiveRisk } from './liveData.js'
 import { openTab } from './oneScreen.js'
-import { choosePlaceForHome, useMyLocation as pressUseMyLocation } from './pointSelection.js'
+import { choosePlaceForHome, pressUseMyLocation } from './pointSelection.js'
 import { expect, test } from '@playwright/test'
 
 // Controlled weather fixtures stay in browser memory. Existing historical/GIS endpoints use real local datasets;

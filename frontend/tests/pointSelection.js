@@ -1,6 +1,8 @@
 // Controlled GPS replaces retired public coordinate-form steps. No provider call.
-// Home asks the browser for a position only when the visitor presses this button, never by itself.
-export async function useMyLocation(page) { await page.getByRole('button',{name:'Use my location'}).click() }
+// Home asks the browser for a position by itself as it opens; its locate button is on screen once it has.
+export async function homeAsksForLocation(page) { await page.locator('.locate-button').waitFor() }
+// Asks again, for example after the visitor allows location in the browser.
+export async function pressUseMyLocation(page) { await page.getByRole('button',{name:'Use my location'}).click() }
 export async function selectPoint(page,latitude,longitude) {
  await page.context().grantPermissions(['geolocation'])
  await page.context().setGeolocation({latitude,longitude,accuracy:40})

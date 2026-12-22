@@ -47,8 +47,7 @@ it('fresh storage with geolocation denied shows district chooser and never rende
   render(<App />)
   expect(await screen.findByRole('heading', { name: 'Choose your Karnataka district' })).toBeTruthy()
   expect(fetchSpy.mock.calls.some(([u]) => u.startsWith('/api/weather'))).toBe(false)
-  fireEvent.click(screen.getByRole('button', { name: 'Use my location' }))
-  expect(await screen.findByText(/Location permission was denied\. Choose your district/)).toBeTruthy()
+  expect(await screen.findByText(/Location permission was denied\..*choose your district/)).toBeTruthy()
   expect(fetchSpy.mock.calls.some(([u]) => u.startsWith('/api/weather'))).toBe(false)
 })
 
@@ -70,7 +69,6 @@ it('fresh storage with geolocation granted inside Karnataka loads local weather 
     value: { watchPosition: ok => { setTimeout(() => ok({ coords: { latitude: 13.34, longitude: 74.74, accuracy: 20 }, timestamp: Date.now() }), 0); return 1 }, clearWatch: vi.fn() },
   })
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Use my location' }))
   expect(await screen.findByRole('heading', { name: '29 °C' }, { timeout: 3000 })).toBeTruthy()
   expect(await screen.findByRole('heading', { name: 'Official IMD warning · Udupi' })).toBeTruthy()
 })

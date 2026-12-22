@@ -3041,3 +3041,13 @@ Aug 2019 downstream 4 districts (`Bagalkot`, `Yadgir`, `Raichur`, `Kalaburagi`):
 - **Outdated tests updated:** three database-only browser tests (`mvp-e2e`, `reports`, `final-application-audit`) still expected the removed `/weather` page or the report form without its step tabs. They were already outdated in the live version `a3b95d0`.
 - **Verification:** full browser suite `83 passed, 8 skipped`, with no page errors. The skipped tests need a database, so the six files that hold database-only tests were run on a temporary PostGIS container: 7 of 8 tests passed, and the eighth passed after its update. They cover private report, photo, approval, rejection, withdrawal, and creating, publishing and closing a shelter with the new admin form. Frontend unit tests `347 passed`. The server image built and the app loaded in it. GitHub CI passed on `f314ac9`; only tests and this file changed after it.
 - **Not run:** two directory tests in `shelters.spec.js` that need their own setup.
+
+
+## 2026-12-22 — Home finds the device location by itself again
+
+- **Owner request:** the location must come from the device, with no need to choose a district. This reverses the button-only rule of Task 1b (20 December).
+- **Change:** opening Home asks the device for its location once per page load. It does not ask when a point is already set or a place was chosen in this visit. Leaving Home before an answer cancels the request, and the next visit to Home asks again. The location button and district list stay as the backup.
+- **Saved district:** a found location replaces a district remembered from an earlier visit, so Shelters no longer filters by the old one. The saved district is still used if the location cannot be found.
+- **Unchanged:** the browser's own permission, the Karnataka check, the accuracy limits, no location guess from the internet address, and nothing stored about the location.
+- **Verification:** frontend `349 passed`; build and bundle budget passed (`109.17 kB` / `150 kB`); full browser suite `84 passed, 8 skipped`. The six files with database-only tests, on a temporary database: `8 passed`. Checked in the running app with a simulated location at 1366x768 and 390x844, with permission allowed and refused.
+- **Limits:** not tried on a real phone. Opening Flood Map directly does not ask for the location. The backend did not change and its tests were not re-run. Not deployed.
