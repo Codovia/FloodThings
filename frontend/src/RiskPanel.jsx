@@ -17,7 +17,7 @@ export function RiskSummary({ risk, point }) {
   if (error || !data) return <><p className="eyebrow">RISK AT YOUR LOCATION</p><h2>Risk unavailable</h2><p title={error || undefined}>Gaps do not mean no flood risk.</p></>
   return <><p className="eyebrow">RISK AT YOUR LOCATION</p>
     <h2 className="risk-summary-levels">Flood <RiskBadge level={data.flood.level} /> Drainage <RiskBadge level={data.drainage.level} /></h2>
-    <p>Experimental index · not an official warning.</p></>
+    <p>Experimental rule-based index.</p></>
 }
 
 function FactorTable({ title, result }) {
@@ -36,7 +36,7 @@ function Factors({ data }) {
   return <>
     <FactorTable title="Flood risk" result={data.flood} />
     <FactorTable title="Drainage / waterlogging risk" result={data.drainage} />
-    <p className="muted">Levels: {data.level_scale}. Thresholds: IMD rainfall categories and GloFAS-style return levels.</p>
+    <p className="muted">Levels: {data.level_scale}. Thresholds: local IMD 1995–2024 rainfall climatology per area (IMD categories shown), GloFAS return levels, terrain shape from Copernicus GLO-90.</p>
   </>
 }
 
@@ -45,7 +45,7 @@ export function RiskWhy({ risk, point }) {
   const { data, loading, error } = risk
   if (!point) return <p>Select a location to assess flood and drainage risk.</p>
   if (loading && !data) return <p role="status">Checking rainfall, river, terrain and reports…</p>
-  if (error || !data) return <p role="status">Risk unavailable{error ? `: ${error}` : ''}. No substitute level is shown.</p>
+  if (error || !data) return <p role="status">Risk unavailable{error ? `: ${error}` : ''}. No substitute level is shown. <button type="button" className="link-button" onClick={risk.refresh}>Try again</button></p>
   return <div className="risk-why-body">
     <ScreenTabs mode="always" label="Risk type" tabs={[
       { id: 'flood', label: 'Flood', content: <FactorTable title="Flood risk" result={data.flood} /> },
@@ -53,7 +53,8 @@ export function RiskWhy({ risk, point }) {
       { id: 'about', label: 'About', content: <>
         <p className="notice">{data.label}</p>
         {data.rain_window && <p className="muted">Rain window {clock(data.rain_window.start)} – {clock(data.rain_window.end)} · checked {clock(data.retrieved_at)}.{point.kind === 'network' && ' Location is an approximate network estimate.'}</p>}
-        <p className="muted">Levels: {data.level_scale}. Thresholds: IMD rainfall categories where they exist, otherwise project-chosen.</p></> }]} />
+        {data.thresholds?.regime && <p className="muted">Rainfall regime: {data.thresholds.regime}{data.thresholds.mean_annual_mm != null ? ` (${data.thresholds.mean_annual_mm} mm/year mean)` : ''}.</p>}
+        <p className="muted">Levels: {data.level_scale}. Thresholds: local IMD 1995–2024 rainfall climatology per area (IMD categories shown), GloFAS return levels, terrain shape from Copernicus GLO-90.</p></> }]} />
   </div>
 }
 

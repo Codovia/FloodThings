@@ -1,0 +1,61 @@
+name: CI
+on:
+  push:
+    # ci-proof/** exists solely to verify failing-test and bundle-bloat gates without polluting floodpulse-v2.
+    branches: [floodpulse-v2, 'ci-proof/**']
+  pull_request:
+    branches: [floodpulse-v2]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements*.txt
+            scripts/requirements-spatial.txt
+      - run: pip install -r backend/requirements-dev.txt
+      # Deselect the two offline-retraining / raw-archive validation tests that require
+      # gitignored data/raw and data/working; artifact SHA-256 immutability still runs via
+      # test_release_manifest_and_model_artifact_remain_immutable.
+      - run: python -B -m pytest backend/tests tests -q -k 'not test_real_training_reproduction_chronological_split_and_actual_metrics and not test_saved_model_sources_features_and_holdout_without_refitting' --tb=short --junitxml=/tmp/pytest.xml
+      - name: Emit pytest failure annotations
+        if: failure()
+        run: |
+          python - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          p = pathlib.Path('/tmp/pytest.xml')
+          if p.is_file():
+              for tc in ET.parse(p).iter('testcase'):
+                  for node in (*tc.findall('failure'), *tc.findall('error')):
+                      msg = ((node.get('message') or '') + '\n' + (node.text or '')).strip()
+                      msg = msg.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')[:1500]
+                      title = f"{tc.get('classname', '')}.{tc.get('name', '')}"
+                      print(f"::error title={title}::{msg}")
+          PY
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:bundle

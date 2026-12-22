@@ -44,7 +44,7 @@ it('location switching cancels and suppresses a late result',async()=>{
 it('verification expiration removes stale availability',async()=>{
  vi.useFakeTimers();const expires=new Date(Date.now()+1000).toISOString();fetch.mockImplementationOnce(()=>reply(list([{...row,verification_expires_at:expires}]))).mockImplementation(()=>reply(list([],'live')))
  render(<PublicShelters point={point} />);open();await act(async()=>{});expect(screen.getByText(row.name)).toBeTruthy();await act(async()=>{await vi.advanceTimersByTimeAsync(1050)})
- expect(screen.getByText('No currently verified open shelters are available in this directory.')).toBeTruthy();expect(fetch).toHaveBeenCalledTimes(2)
+ expect(screen.getByText('No currently verified open shelters are available in this directory.')).toBeTruthy();expect(fetch.mock.calls.filter(([u])=>!String(u).includes('/osm-fallback'))).toHaveLength(2)
 })
 it('timeout and unmount clean up without automatic retry loops',async()=>{
  vi.useFakeTimers();fetch.mockImplementation((url,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')))))
@@ -212,4 +212,25 @@ it('while the browser permission prompt is open it says so, and "Block" ends the
  act(()=>{status.state='denied';status.onchange()})
  expect(await screen.findByText(/Location permission denied/)).toBeTruthy();expect(clearWatch).toHaveBeenCalled()
  expect(screen.getByRole('button',{name:'Use my location'})).toBeTruthy()
+})
+
+it('Task 1g (D5): empty shelter state shows emergency contacts and unverified OSM facilities with distances in the list tab',async()=>{
+ const facilities=[
+   {id:'osm:node/1',category:'police',category_label:'Police station',name:'Udupi Town Police Station',district_id:'nic:udupi.nic.in',district_name:'Udupi',latitude:13.341,longitude:74.745,straight_line_km:0.8,directions_url:'https://www.google.com/maps/dir/?api=1&destination=13.341,74.745',source:'OpenStreetMap (ODbL 1.0)',unverified:true,verified_shelter:false},
+   {id:'osm:node/2',category:'fire_station',category_label:'Fire station',name:'Udupi Fire Station',district_id:'nic:udupi.nic.in',district_name:'Udupi',latitude:13.35,longitude:74.75,straight_line_km:1.9,directions_url:'https://www.google.com/maps/dir/?api=1&destination=13.35,74.75',source:'OpenStreetMap (ODbL 1.0)',unverified:true,verified_shelter:false},
+ ]
+ fetch.mockImplementation(url=>{
+   if(String(url).startsWith('/api/shelters/osm-fallback')){
+     return reply({status:'available',scope:'point',source:'OpenStreetMap (ODbL 1.0)',unverified:true,facilities})
+   }
+   return reply(list([],'live'))
+ })
+ render(<PublicShelters point={point} active districtId="nic:udupi.nic.in"/>)
+ await screen.findByText('Udupi Town Police Station')
+ expect(screen.getByText('Udupi Fire Station')).toBeTruthy()
+ expect(screen.getAllByText(/OSM · unverified/)).toHaveLength(2)
+ expect(screen.getByText(/0.8 km straight-line/)).toBeTruthy()
+ expect(screen.getByText(/1.9 km straight-line/)).toBeTruthy()
+ expect(screen.getAllByRole('link',{name:'Map directions (unverified)'})).toHaveLength(2)
+ expect(screen.getAllByRole('link',{name:/^(112|080-1070|1077|108)$/}).length).toBeGreaterThanOrEqual(3)
 })

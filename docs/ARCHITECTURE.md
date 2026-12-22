@@ -64,28 +64,29 @@ This document describes how the system is built and why. Branch `floodpulse-v2` 
 
 | Factor | Source | Points |
 |---|---|---|
-| Forecast rain, next 24 h | Open-Meteo hourly | IMD categories: <15.6 mm = 0 · 15.6–64.4 = 1 · 64.5–115.5 = 2 · 115.6–204.4 = 3 · ≥204.5 = 4 |
-| Rain, past 5 days | Open-Meteo `past_days=5` | ≥50 mm = 1 · ≥150 mm = 2 *(project-chosen)* |
-| River flow, next 3 days | GloFAS v4 nearest 5 km cell vs that cell's 2015–2024 annual maxima (Gumbel fit) | ≥2-year level = 2 · ≥5-year level = 3 |
-| Low-lying ground | Copernicus GLO-90 elevation | <10 m = 1 |
+| Forecast rain, next 24 h | Open-Meteo hourly vs local IMD 1995–2024 climatology (`t1..t4`) | `t1 = max(15.6, 0.25·rl2_1d)` = 1 · `t2 = max(35, 0.5·rl2_1d, t1)` = 2 · `t3 = max(50, rl2_1d, t2)` = 3 · `t4 = max(64.5, rl5_1d, t3)` = 4 (IMD categories always shown; falls back to IMD cutoffs if climatology unavailable) |
+| Rain, past 5 days | Open-Meteo `past_days=5` vs local 5-day climatology | `p1 = max(50, 0.5·rl2_5d)` = 1 · `p2 = max(100, rl2_5d, p1)` = 2 |
+| River flow, next 4 days | GloFAS v4 nearest 5 km cell vs that cell's 2015–2024 annual maxima (Gumbel fit) | ≥2-year level = 2 · ≥5-year level = 3 |
+| Ground shape and height | Copernicus GLO-90 3×3 stencil (±0.01°, ~1.1 km) | Coastal lowland (`<10 m`, or `<30 m` adjacent to `<10 m` floodplain, slope `<2°`) = +1 · Local hollow (`TPI ≤ -5 m`, slope `<3°`) = +1 · Steep ground (`≥5°`) = −1 (−1 to +2 pts, total score floored at 0; landslide/flash-runoff not assessed) |
 | Mapped historical flood within 1 km | GFD 2005/2009 (**Udupi only**; elsewhere shown as "no data", not as zero risk) | 1 |
 
 **Drainage / waterlogging risk:**
 
 | Factor | Source | Points |
 |---|---|---|
-| Forecast rain, next 24 h | Open-Meteo | IMD category, capped at 2 |
+| Forecast rain, next 24 h | Open-Meteo vs local 24 h thresholds | Same local factor, capped at 2 |
 | Peak hourly intensity, next 24 h | Open-Meteo | ≥10 mm/h = 1 · ≥20 mm/h = 2 *(project-chosen)* |
 | Approved flooding/waterlogging/blocked-drain reports within 1 km, last 72 h | FloodPulse database | 1 report = 1 · ≥3 = 2 |
-| Low-lying ground | Copernicus elevation | <10 m = 1 |
+| Ground shape and height | Copernicus GLO-90 3×3 stencil | Same terrain factor (−1 to +2 pts, total score floored at 0) |
 
-**Level:** 0–1 Low · 2–3 Moderate · 4–5 High · ≥6 Severe. The statewide grid shows a **rain-only** level, labelled as such.
+**Level:** 0–1 Low · 2–3 Moderate · 4–5 High · ≥6 Severe. The statewide grid shows a **rain-only** level using each cell's local IMD rainfall thresholds, labelled as such.
 
 **Missing inputs.** A missing input is shown as *unavailable*, and the result is marked `partial`. The engine never assumes a missing value is zero risk. If rainfall itself is unavailable, the level is *unavailable*.
 
 ### 4.3 Why these choices
 
-- **IMD categories.** They are India's official heavy-rainfall definitions.
+- **Local IMD rainfall climatology + IMD categories.** Official IMD 0.25° daily gridded rainfall (1995–2024) captures Karnataka's steep rainfall gradient (e.g., Western Ghats Agumbe vs coastal Udupi vs semi-arid interior), while physical floors prevent trivial showers in dry districts from triggering high risk and IMD categories remain visible.
+- **Terrain shape (slope and relief).** A 3×3 Copernicus GLO-90 stencil distinguishes flat coastal lowlands and interior hollows/valleys that pond water from steep escarpments that shed runoff rapidly.
 - **Return levels.** GloFAS's own flood thresholds are return periods. A 10-year record keeps history downloads at ~260 API calls per river cell. Each cell is cached on disk once.
 - **Rule-based, not trained.** A classifier needs verified flood and no-flood days; Karnataka has none that pass review. A transparent index can be explained factor by factor, which examiners and users can check.
 
@@ -184,4 +185,4 @@ git checkout archive/research-2026-10-16 -- <path>
 | OpenStreetMap | Tiles, localities | ODbL |
 | OpenRouteService | Routing with avoid-polygons | Free key, ~2,000 routes/day |
 | Telegram Bot API | Alerts | Private bot configuration |
-| IMD / MoES | Rainfall category thresholds | Official classification |
+| IMD / MoES | Rainfall category thresholds & 0.25° daily gridded rainfall (1995–2024) | Official classification; IMD Pune gauge-based grid |

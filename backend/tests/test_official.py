@@ -219,3 +219,33 @@ def test_official_tls_context_adds_only_the_pinned_emsign_root(monkeypatch, tmp_
             assert False, 'tampered certificate accepted'
         except RuntimeError as error:
             assert 'fingerprint' in str(error)
+
+
+def test_district_scope_official_warnings_without_coordinates():
+    from app.official import NIC_TO_IMD
+    assert len(NIC_TO_IMD) == 31
+    app = FastAPI()
+    app.include_router(official.router)
+    calls = []
+    client, svc = service(handler_factory(calls))
+    app.state.official = svc
+    with TestClient(app) as http:
+        res = http.get('/api/official/warnings?district_id=nic:udupi.nic.in')
+        assert res.status_code == 200
+        body = res.json()
+        assert body['scope'] == 'district'
+        assert body['district_id'] == 'nic:udupi.nic.in'
+        assert body['imd']['status'] == 'available' and body['imd']['district'] == 'Udupi'
+        assert body['nowcast']['status'] == 'available'
+        assert 'latitude' not in body and 'longitude' not in body
+        assert http.get('/api/official/warnings?district_id=nic:unknown.nic.in').status_code == 404
+    asyncio.run(client.aclose())
+
+
+def test_karnataka_feed_served_as_a_web_page_still_lists_alerts_and_never_reads_empty_as_no_alert():
+    link = 'https://sachet.ndma.gov.in/cap_public_website/FetchXMLFile?identifier=1796890884286019'
+    page = (f'<html><head><META charset="UTF-8"></head><body><dd><a href="{link}">Heavy rain &amp; wind</a></dd>'
+            '<br><dd><a href="https://elsewhere.example/FetchXMLFile?identifier=2">no</a></dd></body></html>').encode()
+    assert rss_items(page) == [{'link': link, 'title': 'Heavy rain & wind', 'author': ''}]
+    with pytest.raises(OfficialUnavailable):
+        rss_items(b'<html><body>Request blocked<br></body></html>')

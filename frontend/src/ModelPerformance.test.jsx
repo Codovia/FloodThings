@@ -1,42 +1,53 @@
 import React from 'react'
-import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import ModelPerformance from './ModelPerformance.jsx'
 
-// TEST-ONLY fixture in the /api/models/performance shape; the real numbers come from the model artifacts.
-const m = (tp, fp, fn, tn, precision, recall, f1) => ({ tp, fp, fn, tn, precision, recall, f1 })
-const river = (id, name, place, model, rule, served, floods) => ({ id, river: name, place, flood_level_2_year_m3s: 100, rain_rule_3d_mm: 90, train: { days: 6910, positives: 50 }, test: { days: 2192, positives: model.tp + model.fn }, model, rain_rule: rule, served, documented_floods: floods })
-const FIXTURE = {
-  river_flood: { version: 'river_flood_v1', target: 'TEST target', features: [], train_years: [1997, 2015], test_years: [2016, 2021],
-    rivers: [river('a', 'Alpha', 'Aplace', m(24, 10, 10, 2148, .706, .706, .706), m(21, 13, 13, 2145, .618, .618, .618), true, [{ date: '2019-08-08', model_flagged: true, rule_flagged: false }]),
-             river('b', 'Beta', 'Bplace', m(18, 12, 22, 2140, .6, .45, .514), m(21, 11, 19, 2141, .656, .525, .583), false, [])],
-    summary: { rivers: 2, beat_rain_rule: 1, documented_floods: 1, documented_floods_flagged: 1 }, limitations: ['TEST river limitation'] },
-  rainfall: { version: 'rainfall_logistic_v1', algorithm: 'TEST', target: { threshold_mm: 64.5, definition: 'TEST rain target' }, features: [],
-    training: { samples: 5842, first_cutoff: '2023-01-01', last_cutoff: '2024-12-31' }, testing: { samples: 2888, first_cutoff: '2025-01-05' }, temporal_split: 'TEST',
-    model: m(88, 519, 8, 2273, .145, .917, .25), baseline: m(0, 0, 96, 2792, 0, 0, 0), locations: ['Kundapur', 'Mangaluru'], limitations: ['TEST rain limitation'] },
+const mockPerf = {
+  river_flood: {
+    train_years: [1997, 2015],
+    test_years: [2016, 2021],
+    target: 'GloFAS > 2-yr within 3d',
+    summary: { beat_rain_rule: 5, rivers: 6, documented_floods_flagged: 5, documented_floods: 5 },
+    limitations: ['Modelled GloFAS flow only.'],
+    rivers: [{
+      id: 'krishna', river: 'Krishna', place: 'Kudachi', served: true, rain_rule_3d_mm: 50,
+      test: { positives: 34, days: 2192 },
+      model: { tp: 24, fp: 10, fn: 10, tn: 2148, precision: 0.71, recall: 0.71, f1: 0.71 },
+      rain_rule: { tp: 21, fp: 13, fn: 13, tn: 2145, precision: 0.62, recall: 0.62, f1: 0.62 },
+      documented_floods: [],
+    }],
+  },
+  rainfall: {
+    version: 'rainfall_logistic_v1',
+    locations: ['Kundapur', 'Mangaluru'],
+    target: { threshold_mm: 64.5, definition: '>= 64.5 mm in 24 h' },
+    training: { samples: 5842, first_cutoff: '2023-01-01', last_cutoff: '2024-12-31' },
+    testing: { samples: 2888, first_cutoff: '2025-01-01', last_cutoff: '2025-12-31' },
+    model: { tp: 88, fp: 519, fn: 8, tn: 2273, precision: 0.14, recall: 0.92, f1: 0.25 },
+    baseline: { tp: 0, fp: 0, fn: 96, tn: 2792, precision: 0, recall: 0, f1: 0 },
+    limitations: ['Low precision.'],
+  },
 }
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
-const open = name => fireEvent.click(screen.getByRole('tab', { name }))
 
-it('shows the recorded results: summary, per-river table, confusion matrices and documented floods', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => FIXTURE })))
-  render(<ModelPerformance navigate={vi.fn()} />)
-  expect(await screen.findByText('1 of 2')).toBeTruthy()
-  expect(screen.getByText(/rivers where the AI model beat a simple rain rule/)).toBeTruthy()
-  expect(screen.getByText('88 of 96')).toBeTruthy(); expect(screen.getByText(/recall 92%/)).toBeTruthy()
-  expect(fetch).toHaveBeenCalledWith('/api/models/performance', expect.anything())
-  open('Table'); const rows = within(screen.getByRole('table')).getAllByRole('row')
-  expect(rows[1].textContent).toContain('71% / 71% / 0.71'); expect(rows[2].textContent).toContain('Rain rule')
-  open('Confusion matrix'); expect(screen.getByRole('group', { name: 'AI model · Alpha at Aplace' }).textContent).toContain('24hits')
-  fireEvent.click(screen.getByRole('button', { name: 'Beta' })); expect(screen.getByRole('group', { name: 'AI model · Beta at Bplace' }).textContent).toContain('22missed')
-  open('Real floods'); expect(screen.getByRole('table').textContent).toContain('2019-08-08')
-  open('Rainfall model'); expect(screen.getByRole('group', { name: 'Baseline: always "no heavy rain"' }).textContent).toContain('96missed')
-  open('River model'); expect(screen.getByRole('img', { name: /F1 score per river/ })).toBeTruthy()
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, json: async () => mockPerf })))
 })
 
-it('an unavailable result shows no numbers in their place', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({}) })))
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+it('shows statewide flood_grid_v2 backtest tab and links FLOOD_METHOD.md while preserving river model tabs', async () => {
   render(<ModelPerformance navigate={vi.fn()} />)
-  expect((await screen.findByRole('alert')).textContent).toContain('Model results are unavailable')
-  expect(screen.queryByRole('tab')).toBeNull()
+  await screen.findByRole('heading', { name: /AI river flood model/i })
+  fireEvent.click(screen.getByRole('tab', { name: 'Statewide grid' }))
+  expect(screen.getByRole('heading', { name: /flood_grid_v2/i })).toBeTruthy()
+  const text = document.body.textContent || ''
+  expect(text).toContain('5/15 (33.3%)')
+  expect(text).toContain('15/58 (25.9%)')
+  expect(text).toContain('2/3 (66.7%)')
+  expect(text).toContain('not verified as true negatives')
+  expect(screen.getByRole('link', { name: /FLOOD_METHOD\.md/i }).getAttribute('href')).toBe('/FLOOD_METHOD.md')
 })

@@ -7,6 +7,7 @@ missing data never means "no warning".
 """
 import asyncio
 import hashlib
+import html
 import logging
 import ssl
 import json
@@ -79,6 +80,40 @@ DISTRICT_NAMES = {
     'VIJAYANAGARA': ['Vijayanagara'], 'YADGIR': ['Yadgir'],
 }
 
+NIC_TO_IMD = {
+    'nic:bagalkot.nic.in': 'BAGALKOT',
+    'nic:ballari.nic.in': 'BELLARY',
+    'nic:belagavi.nic.in': 'BELGAUM',
+    'nic:bangalorerural.nic.in': 'BANGLORE RURAL',
+    'nic:ramanagara.nic.in': 'RAMNAGAR',
+    'nic:bengaluruurban.nic.in': 'BANGLORE URBAN',
+    'nic:bidar.nic.in': 'BIDAR',
+    'nic:chamrajnagar.nic.in': 'CHAMARAJANAGAR',
+    'nic:chikkaballapur.nic.in': 'CHIKBALLAPUR',
+    'nic:chikkamagaluru.nic.in': 'CHIKMAGALUR',
+    'nic:chitradurga.nic.in': 'CHITRADURGA',
+    'nic:dk.nic.in': 'DAKSHIN KANNADA',
+    'nic:davanagere.nic.in': 'DAVANGERE',
+    'nic:dharwad.nic.in': 'DHARWAD',
+    'nic:gadag.nic.in': 'GADAG',
+    'nic:hassan.nic.in': 'HASSAN',
+    'nic:haveri.nic.in': 'HAVERI',
+    'nic:kalaburagi.nic.in': 'GULBARGA',
+    'nic:kodagu.nic.in': 'KODAGU',
+    'nic:kolar.nic.in': 'KOLAR',
+    'nic:koppal.nic.in': 'KOPPAL',
+    'nic:mandya.nic.in': 'MANDHYA',
+    'nic:mysore.nic.in': 'MYSORE',
+    'nic:raichur.nic.in': 'RAICHUR',
+    'nic:shimoga.nic.in': 'SHIMOGA',
+    'nic:tumkur.nic.in': 'TUMKUR',
+    'nic:udupi.nic.in': 'UDUPI',
+    'nic:uttarakannada.nic.in': 'UTTAR KANNADA',
+    'nic:vijayanagara.nic.in': 'VIJAYANAGARA',
+    'nic:vijayapura.nic.in': 'BIJAAPUR',
+    'nic:yadgir.nic.in': 'YADGIR',
+}
+
 
 class OfficialUnavailable(Exception):
     pass
@@ -135,22 +170,37 @@ IST = timezone(timedelta(hours=5, minutes=30))
 STALE_DAYS = 2  # IMD issues district warnings daily; older bulletins are reported, not presented as current.
 
 
+def _format_imd_district(feature, today):
+    p = feature['properties']
+    issued = date.fromisoformat(p['Date'])
+    name = str(p['District']).strip().upper()
+    days = [decode_day(p.get(f'Day_{i}'), p.get(f'Day{i}_Color'), issued + timedelta(days=i - 1)) for i in range(1, 6)]
+    days = [d for d in days if d['date'] >= today.isoformat()]  # past days of the bulletin are not "today"
+    stale = (today - issued).days >= STALE_DAYS or not days
+    return {'status': 'stale' if stale else 'available',
+            **({'message': f'The latest IMD district bulletin found is from {issued.isoformat()}; it is not shown as current. Check mausam.imd.gov.in.'} if stale else {}),
+            'district': DISTRICT_NAMES.get(name, [name.title()])[0], 'imd_name': name,
+            'issued_date': issued.isoformat(), 'issued_utc_hour': p.get('UTC'), 'updated_at': p.get('updated_at'),
+            'days': days, 'source': {'name': 'India Meteorological Department — district-wise warnings', 'url': IMD_PAGE,
+                                      'codes': IMD_CODES_URL}}
+
+
 def imd_district(features, latitude, longitude, today=None):
     today = today or datetime.now(IST).date()
     for feature in features:
         geometry = feature.get('geometry')
         if geometry and geometry.get('type') in ('Polygon', 'MultiPolygon') and inside(geometry, latitude, longitude):
-            p = feature['properties']
-            issued = date.fromisoformat(p['Date'])
-            name = str(p['District']).strip().upper()
-            days = [decode_day(p.get(f'Day_{i}'), p.get(f'Day{i}_Color'), issued + timedelta(days=i - 1)) for i in range(1, 6)]
-            days = [d for d in days if d['date'] >= today.isoformat()]  # past days of the bulletin are not "today"
-            stale = (today - issued).days >= STALE_DAYS or not days
-            return {'status': 'stale' if stale else 'available', **({'message': f'The latest IMD district bulletin found is from {issued.isoformat()}; it is not shown as current. Check mausam.imd.gov.in.'} if stale else {}), 'district': DISTRICT_NAMES.get(name, [name.title()])[0], 'imd_name': name,
-                    'issued_date': issued.isoformat(), 'issued_utc_hour': p.get('UTC'), 'updated_at': p.get('updated_at'),
-                    'days': days, 'source': {'name': 'India Meteorological Department — district-wise warnings', 'url': IMD_PAGE,
-                                              'codes': IMD_CODES_URL}}
+            return _format_imd_district(feature, today)
     return {'status': 'no_district', 'message': 'No IMD warning district contains this point.'}
+
+
+def imd_district_by_key(features, imd_key, today=None):
+    today = today or datetime.now(IST).date()
+    for feature in features:
+        p = feature.get('properties') or {}
+        if str(p.get('District', '')).strip().upper() == imd_key:
+            return _format_imd_district(feature, today)
+    return {'status': 'no_district', 'message': f'No IMD warning bulletin found for {DISTRICT_NAMES.get(imd_key, [imd_key.title()])[0]}.'}
 
 
 # IMD API reference, "District-wise Nowcast": category fields and their published meanings.
@@ -181,24 +231,35 @@ def nowcast_time(value, now):
     return issued if issued <= now + timedelta(minutes=10) else None
 
 
+def _format_imd_nowcast(feature, now):
+    p = feature['properties']
+    name = str(p.get('State_District', '')).strip().upper()
+    district = DISTRICT_NAMES.get(name, [name.title()])[0]
+    issued = nowcast_time(p.get('update_time'), now)
+    source = {'name': 'India Meteorological Department — district-wise nowcast', 'url': NOWCAST_PAGE, 'codes': IMD_CODES_URL}
+    if issued is None or now - issued > NOWCAST_VALID:
+        return {'status': 'expired', 'district': district, 'issued_at': issued.isoformat() if issued else None, 'source': source,
+                'message': 'No current IMD nowcast for this district (the latest is older than three hours).'}
+    present = lambda key: p.get(key) not in (None, 0, '0', '', False)
+    categories = [label for key, label in NOWCAST_CODES.items() if present(key)]
+    return {'status': 'available', 'district': district, 'issued_at': issued.isoformat(),
+            'valid_until': (issued + NOWCAST_VALID).isoformat(), 'categories': categories,
+            'other': plain(p.get('cat16')) if present('cat16') else None, 'message': plain(p.get('message')), 'source': source}
+
+
 def imd_nowcast(features, latitude, longitude, now):
     for feature in features:
         geometry = feature.get('geometry')
-        if not (geometry and geometry.get('type') in ('Polygon', 'MultiPolygon') and inside(geometry, latitude, longitude)):
-            continue
-        p = feature['properties']
-        name = str(p.get('State_District', '')).strip().upper()
-        district = DISTRICT_NAMES.get(name, [name.title()])[0]
-        issued = nowcast_time(p.get('update_time'), now)
-        source = {'name': 'India Meteorological Department — district-wise nowcast', 'url': NOWCAST_PAGE, 'codes': IMD_CODES_URL}
-        if issued is None or now - issued > NOWCAST_VALID:
-            return {'status': 'expired', 'district': district, 'issued_at': issued.isoformat() if issued else None, 'source': source,
-                    'message': 'No current IMD nowcast for this district (the latest is older than three hours).'}
-        present = lambda key: p.get(key) not in (None, 0, '0', '', False)
-        categories = [label for key, label in NOWCAST_CODES.items() if present(key)]
-        return {'status': 'available', 'district': district, 'issued_at': issued.isoformat(),
-                'valid_until': (issued + NOWCAST_VALID).isoformat(), 'categories': categories,
-                'other': plain(p.get('cat16')) if present('cat16') else None, 'message': plain(p.get('message')), 'source': source}
+        if geometry and geometry.get('type') in ('Polygon', 'MultiPolygon') and inside(geometry, latitude, longitude):
+            return _format_imd_nowcast(feature, now)
+    return {'status': 'not_issued', 'message': 'IMD has not issued a nowcast for this district.'}
+
+
+def imd_nowcast_by_key(features, imd_key, now):
+    for feature in features:
+        p = feature.get('properties') or {}
+        if str(p.get('State_District', '')).strip().upper() == imd_key:
+            return _format_imd_nowcast(feature, now)
     return {'status': 'not_issued', 'message': 'IMD has not issued a nowcast for this district.'}
 
 
@@ -284,8 +345,19 @@ def parse_cap(raw):
                                    if text(g, 'cap:valueName') == 'LGD District Code']}
 
 
+# SACHET serves the Karnataka feed as a web page (seen 22 Dec 2026); only its own alert links are read.
+HTML_ALERT = re.compile(r'<a href="(https://sachet\.ndma\.gov\.in/cap_public_website/FetchXMLFile\?identifier=\d+)">([^<]*)</a>')
+
+
 def rss_items(raw):
-    root = safe_xml(raw)
+    try:
+        root = safe_xml(raw)
+    except OfficialUnavailable:
+        items = [{'link': link, 'title': html.unescape(title).strip(), 'author': ''}
+                 for link, title in HTML_ALERT.findall(raw.decode('utf-8', 'replace'))]
+        if not items:  # An unrecognised page is a failure, never "no alerts".
+            raise
+        return items
     items = []
     for item in root.iter('item'):
         link = (item.findtext('link') or '').strip()
@@ -372,28 +444,37 @@ class OfficialService:
         self.rss_cache = {'expires': self.clock() + ttl, 'value': value}
         return value
 
-    async def warnings(self, latitude=None, longitude=None):
+    async def warnings(self, latitude=None, longitude=None, district_id=None):
         point = latitude is not None and longitude is not None
         if point and not inside(self.geometry, latitude, longitude):
-            raise HTTPException(422, 'Point is outside Karnataka')
+            raise HTTPException(422, 'Choose your district to see official warnings.')
+        imd_key = None
+        if not point and district_id is not None:
+            imd_key = NIC_TO_IMD.get(district_id)
+            if imd_key is None:
+                raise HTTPException(404, 'Unknown district identifier')
         async with self.lock:
             imd_raw, sachet_raw, nowcast_raw = await asyncio.gather(self.imd_features(), self.sachet(), self.nowcast_features())
         now = self.now()
-        if not point:
-            imd = {'status': 'not_requested', 'message': 'Choose a place to see its IMD district warning.'}
+        if not point and not imd_key:
+            imd = {'status': 'not_requested', 'message': 'Choose your district to see official warnings.'}
         elif imd_raw['features'] is None:
             imd = {'status': 'unavailable', 'message': f'IMD district warnings could not be retrieved ({imd_raw["error"]}). This does not mean there is no warning.'}
-        else:
+        elif point:
             imd = imd_district(imd_raw['features'], latitude, longitude, now.astimezone(IST).date())
+        else:
+            imd = imd_district_by_key(imd_raw['features'], imd_key, now.astimezone(IST).date())
         imd['retrieved_at'] = imd_raw['retrieved_at']
-        if not point:
-            nowcast = {'status': 'not_requested', 'message': 'Choose a place to see its IMD nowcast.'}
+        if not point and not imd_key:
+            nowcast = {'status': 'not_requested', 'message': 'Choose your district to see its IMD nowcast.'}
         elif nowcast_raw['features'] is None:
             nowcast = {'status': 'unavailable', 'message': f'IMD nowcast could not be retrieved ({nowcast_raw["error"]}).'}
-        else:
+        elif point:
             nowcast = imd_nowcast(nowcast_raw['features'], latitude, longitude, now)
+        else:
+            nowcast = imd_nowcast_by_key(nowcast_raw['features'], imd_key, now)
         nowcast['retrieved_at'] = nowcast_raw['retrieved_at']
-        district = imd.get('imd_name')
+        district = imd.get('imd_name') or imd_key
         if sachet_raw['alerts'] is None:
             sachet = {'status': 'unavailable', 'message': f'NDMA SACHET alerts could not be retrieved ({sachet_raw["error"]}). This does not mean there is no alert.', 'alerts': []}
         else:
@@ -401,7 +482,11 @@ class OfficialService:
             sachet = {'status': 'partial' if sachet_raw['failed'] else 'available', 'alerts': alerts, 'checked_messages': len(sachet_raw['alerts']),
                       'unreadable_messages': sachet_raw['failed']}
         sachet.update(retrieved_at=sachet_raw['retrieved_at'], source={'name': 'NDMA SACHET (Common Alerting Protocol) — Karnataka feed', 'url': SACHET_PAGE, 'feed': SACHET_RSS})
-        return {'label': LABEL, 'official': True, 'imd': imd, 'nowcast': nowcast, 'sachet': sachet, 'generated_at': now.isoformat()}
+        scope = 'point' if point else ('district' if district_id is not None else 'statewide')
+        out = {'scope': scope, 'label': LABEL, 'official': True, 'imd': imd, 'nowcast': nowcast, 'sachet': sachet, 'generated_at': now.isoformat()}
+        if scope == 'district':
+            out['district_id'] = district_id
+        return out
 
 
 async def statewide(svc):
@@ -436,8 +521,9 @@ async def admin_official_suggestions(request: Request, actor=Depends(authorized)
 @router.get('/api/official/warnings')
 async def official_warnings(request: Request,
                             latitude: float | None = Query(None, ge=-90, le=90, allow_inf_nan=False),
-                            longitude: float | None = Query(None, ge=-180, le=180, allow_inf_nan=False)):
+                            longitude: float | None = Query(None, ge=-180, le=180, allow_inf_nan=False),
+                            district_id: str | None = Query(None, min_length=1, max_length=100)):
     if (latitude is None) != (longitude is None):
         raise HTTPException(422, 'Give both latitude and longitude, or neither')
-    body = await request.app.state.official.warnings(latitude, longitude)
+    body = await request.app.state.official.warnings(latitude, longitude, district_id=district_id)
     return JSONResponse(body, headers={'Cache-Control': 'no-store'})

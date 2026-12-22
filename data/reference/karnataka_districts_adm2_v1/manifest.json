@@ -1,0 +1,15 @@
+{
+  "version": "karnataka_districts_adm2_v1",
+  "created_at": "2026-12-20T07:45:27.321815+00:00",
+  "source_sha256": "d68db39cd3e2d0892af268e2b0454166368ce3b5b8a78fcda63069ec92a641db",
+  "source_bytes": 7979916,
+  "license": "ODbL 1.0",
+  "feature_count": 30,
+  "simplification_tolerance_deg": 0.004,
+  "files": {
+    "districts.geojson": {
+      "sha256": "673316fb576d2222d7f77bc39b97437788ebe1bf235a0644cdfdccf94d871daa",
+      "bytes": 121775
+    }
+  }
+}

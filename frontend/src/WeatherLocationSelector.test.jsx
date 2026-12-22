@@ -9,7 +9,7 @@ vi.mock('leaflet', () => ({ default: state }))
 const reply = body => ({ ok: true, json: async () => body })
 
 beforeEach(() => {
-  vi.clearAllMocks(); state.events = {}; state.tileEvents = {}
+  sessionStorage.clear(); vi.clearAllMocks(); state.events = {}; state.tileEvents = {}
   const view = { setView: vi.fn().mockReturnThis(), remove: vi.fn(), removeLayer: vi.fn(), on: vi.fn((name, fn) => { state.events[name] = fn }) }
   state.map.mockReturnValue(view)
   state.tileLayer.mockReturnValue({ addTo: vi.fn().mockReturnThis(), on: vi.fn((name, fn) => { state.tileEvents[name] = fn }) })
@@ -38,6 +38,7 @@ it('clicking the map selects the exact point, redraws the marker and reports mis
   rerender(<WeatherLocationSelector point={{ name: 'Selected map point', kind: 'map', latitude: 13.34, longitude: 74.74 }} onSelect={selected} />)
   expect(state.circleMarker.mock.calls.at(-1)[0]).toEqual([13.34, 74.74])
   expect(state.map.mock.results[0].value.removeLayer).toHaveBeenCalled()
+  act(() => state.tileEvents.tileerror())
   act(() => state.tileEvents.tileerror())
   expect(screen.getByText(/Background tiles are unavailable/)).toBeTruthy()
 })
@@ -108,5 +109,8 @@ it('home preview shows the real selectable point map without showing coordinate 
  render(<WeatherLocationSelector compact overview onSelect={vi.fn()}/>);
  expect(screen.getByRole('region',{name:'Weather location selection map'})).toBeTruthy()
  expect(screen.queryByRole('button',{name:'Get point weather'})).toBeNull()
+ expect(state.tileLayer.mock.calls[0][0]).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png')
  expect(state.tileLayer.mock.calls[0][1].referrerPolicy).toBe('origin')
+ act(() => state.tileEvents.tileerror())
+ expect(state.tileLayer.mock.calls[1][0]).toBe('/api/tiles/karnataka/{z}/{x}/{y}.png')
 })

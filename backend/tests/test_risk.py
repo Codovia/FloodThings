@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app import risk
+from app.regional_thresholds import RainClimatology, terrain_metrics
 from app.risk import (RiskService, annual_maxima, assess, gumbel_levels, imd_category, level, parse_rain,
                       statewide_grid, load_boundary, suggestions)
 
@@ -61,15 +62,15 @@ def test_missing_rain_makes_level_unavailable_never_low():
 def test_full_point_scoring_and_partial_inputs():
     rain = {'next24_mm': 120.0, 'past5d_mm': 160.0, 'peak_mmh': 22.0}
     river = {'status': 'available', 'forecast_max': 300.0, 'rl2': 170.0, 'rl5': 210.0}
-    result = assess(rain, river, elevation=5, history=True, reports=3)
+    result = assess(rain, river, terrain=terrain_metrics([5] * 9, 13.6), history=True, reports=3)
     assert result['flood']['score'] == 3 + 2 + 3 + 1 + 1 and result['flood']['level'] == 'severe'
     assert result['drainage']['score'] == 2 + 2 + 2 + 1 and result['drainage']['level'] == 'severe'
     assert result['flood']['partial'] is False
-    partial = assess(rain, {'status': 'unavailable', 'message': 'down'}, elevation=None, history=None, reports=None)
+    partial = assess(rain, {'status': 'unavailable', 'message': 'down'}, terrain=None, history=None, reports=None)
     assert partial['flood']['partial'] is True
     statuses = {f['id']: f['status'] for f in partial['flood']['factors']}
     assert statuses == {'rain24': 'available', 'rain5d': 'available', 'river': 'unavailable',
-                        'elevation': 'unavailable', 'history': 'no_data'}
+                        'terrain': 'unavailable', 'history': 'no_data'}
 
 
 def test_negligible_river_scores_zero_with_explanation():
@@ -102,7 +103,8 @@ async def no_wait(seconds):
 
 def fake_service(handler, cache_dir, sleep=no_wait):
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    return client, RiskService(client, cache_dir=cache_dir, clock=lambda: NOW.timestamp(), sleep=sleep)
+    return client, RiskService(client, cache_dir=cache_dir, clock=lambda: NOW.timestamp(), sleep=sleep,
+                               climatology=RainClimatology.empty())
 
 
 def forecast_handler(request):
@@ -239,8 +241,8 @@ def test_area_screen_scores_nearby_cells_without_river(tmp_path_factory, monkeyp
     centre = min(body['cells'], key=lambda c: c['distance_km'])
     assert centre['place'] == 'Fixture town' and centre['direction'] is None
     assert {c['direction'] for c in body['cells'] if c['distance_km'] > 1} <= set(risk.COMPASS)
-    # 96 mm heavy rain (2) + 60 mm past (1) + 4 m low-lying (1) = high flood; drainage 2 + 1 = moderate
-    assert centre['flood']['level'] == 'high' and centre['flood']['max_score'] == 8
+    # 96 mm heavy rain (2) + 60 mm past (1) + 4 m flat coastal lowland (1) = high flood; drainage 2 + 1 = moderate
+    assert centre['flood']['level'] == 'high' and centre['flood']['max_score'] == 9
     assert centre['flood']['reasons'][0] == 'Forecast rain, next 24 h'
     assert centre['drainage']['level'] == 'moderate' and centre['inputs']['elevation_m'] == 4
     first = len(calls)

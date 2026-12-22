@@ -18,6 +18,7 @@ COPY backend/app backend/app
 COPY backend/alembic backend/alembic
 COPY backend/alembic.ini backend/alembic.ini
 COPY backend/models backend/models
+COPY FLOOD_METHOD.md FLOOD_METHOD.md
 # Read at run time: map evidence, the Karnataka place directory and the state boundary used by the risk engine.
 COPY data/processed data/processed
 COPY data/reference data/reference

@@ -2,13 +2,17 @@ import React, { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import useMapResize from './useMapResize.js'
 import { addBasemap, BASEMAP_NOTICE } from './mapBasemap.js'
+import KarnatakaOutlineSvg from './KarnatakaOutlineSvg.jsx'
 import 'leaflet/dist/leaflet.css'
 import './WeatherLocationSelector.css'
 import LocationDirectorySelector from './LocationDirectorySelector.jsx'
 import Popup from './Popup.jsx'
 import { preciseLocation, locationQuality, QUICK_ACCURACY_M } from './preciseLocation.js'
+import { DEFAULT_POINT } from './defaultPoint.js'
+import { inKarnatakaBbox } from './karnatakaBbox.js'
+import { STRINGS } from './strings.js'
 
-export const DEFAULT_POINT = { name: 'Bengaluru, Karnataka', latitude: 12.9767936, longitude: 77.5900820 }
+export { DEFAULT_POINT }
 
 export function WeatherPointMap({ point, onSelect, navigationBounds, historical = null }) {
   const container = useRef(null)
@@ -16,15 +20,21 @@ export function WeatherPointMap({ point, onSelect, navigationBounds, historical 
   const marker = useRef(null)
   const select = useRef(onSelect)
   const [tileError, setTileError] = useState(false)
+  const [outsideNotice, setOutsideNotice] = useState('')
   select.current = onSelect
 
   useEffect(() => {
-    const view = L.map(container.current, { scrollWheelZoom: false }).setView([15.1, 76.1], 6)
+    const view = L.map(container.current, { scrollWheelZoom: true }).setView([15.1, 76.1], 6)
     map.current = view
     addBasemap(L, view, () => setTileError(true))
     view.on('click', event => {
       const { lat, lng } = event.latlng
       const longitude = lng < -180 || lng > 180 ? ((lng + 180) % 360 + 360) % 360 - 180 : lng
+      if (!inKarnatakaBbox(lat, longitude)) {
+        setOutsideNotice(STRINGS.outside.mapClick)
+        return
+      }
+      setOutsideNotice('')
       select.current({ name: 'Selected map point', kind: 'map', latitude: lat, longitude })
     })
     return () => { view.remove(); map.current = null; marker.current = null }
@@ -54,13 +64,17 @@ export function WeatherPointMap({ point, onSelect, navigationBounds, historical 
 
   useMapResize(map)
   return <>
-    <div ref={container} className="weather-location-map" role="region" aria-label="Weather location selection map" />
+    <div style={{ position: 'relative' }}>
+      <div ref={container} className="weather-location-map" role="region" aria-label="Weather location selection map" />
+      {tileError && <KarnatakaOutlineSvg />}
+    </div>
     <div className="weather-map-actions">
       <button type="button" onClick={() => map.current?.setView([15.1, 76.1], 6)}>Show Karnataka view</button>
       <button type="button" onClick={() => map.current?.setView([point.latitude, point.longitude], 12)}>Show selected point</button>
     </div>
     <p className="muted">Click the map to select a point for weather. The marker identifies a point; no flood-risk zones or district identities are assigned.</p>
     {tileError && <p className="notice">{BASEMAP_NOTICE}</p>}
+    {outsideNotice && <p role="status" className="notice">{outsideNotice}</p>}
   </>
 }
 

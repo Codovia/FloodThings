@@ -83,7 +83,7 @@ export default function ModelPerformance({ navigate }) {
         <div className="mp-timeline" aria-label={`Training years ${rf.train_years.join('–')}, test years ${rf.test_years.join('–')}`}>
           <span className="mp-train">Training {rf.train_years.join('–')}</span><span className="mp-test">Test {rf.test_years.join('–')}</span>
         </div>
-        <p className="muted">Experimental research results, not an official warning. Accuracy is measured against GloFAS modelled river flow, because measured Karnataka gauge data are not available.</p>
+        <p className="muted">Experimental research results. Accuracy is measured against GloFAS modelled river flow, because measured Karnataka gauge data are not available.</p>
       </section> },
       { id: 'rivers', label: 'River model', content: <section className="panel" aria-labelledby="mp-rivers">
         <h2 id="mp-rivers">AI model vs a simple rain rule, per river</h2>
@@ -125,7 +125,21 @@ export default function ModelPerformance({ navigate }) {
           <div><dt>Rain target</dt><dd>{rain.target.definition}</dd></div>
         </dl>
         <ul className="how-steps">{[...rf.limitations, ...rain.limitations].map(t => <li key={t}>{t}</li>)}</ul>
-        <p><PageLink to="/how-it-works" navigate={navigate}>How FloodPulse predicts</PageLink> · <PageLink to="/flood-map" navigate={navigate}>River forecasts on the Flood Map</PageLink></p>
+        <p><PageLink to="/how-it-works" navigate={navigate}>How FloodPulse predicts</PageLink> · <PageLink to="/flood-map" navigate={navigate}>River forecasts on the Flood Map</PageLink> · <a href="/FLOOD_METHOD.md" target="_blank" rel="noopener noreferrer">FLOOD_METHOD.md</a></p>
+      </section> },
+      { id: 'statewide-grid', label: 'Statewide grid', content: <section className="panel" aria-labelledby="mp-grid">
+        <h2 id="mp-grid">Statewide flood-risk screening grid (<code>flood_grid_v2</code>)</h2>
+        <p>Rule-based screening index at ~28 km resolution across all 256 Karnataka areas (not a trained AI model and not a flood probability). Backtested against three documented floods using IMD 0.25° gridded rainfall and GloFAS v4 deterministic reanalysis, compared with a rainfall-only baseline (<code>T = V = H = 0</code>):</p>
+        <div className="how-table"><table>
+          <thead><tr><th>Event (date)</th><th>v2 hit rate</th><th>Rain-only hit rate</th><th>Outside-mask flagged*</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Aug 2018 Kodagu &amp; Hassan</strong> (2018-08-16)</td><td className="num">5/15 (33.3%)</td><td className="num">1/15 (6.7%)</td><td className="num">22/241 (9.1%)</td></tr>
+            <tr><td><strong>Aug 2019 North Karnataka</strong> (2019-08-08)</td><td className="num">15/58 (25.9%)</td><td className="num">6/58 (10.3%)</td><td className="num">65/198 (32.8%)</td></tr>
+            <tr><td><strong>Sep 2022 Bengaluru Urban</strong> (2022-09-05)</td><td className="num">2/3 (66.7%)</td><td className="num">0/3 (0.0%)</td><td className="num">7/253 (2.8%)</td></tr>
+          </tbody>
+        </table></div>
+        <p className="muted">*Flagged cells outside each event's target district list are not verified as true negatives. River term coverage: 75/256 cells have a modelled GloFAS river cell (<code>rl2 ≥ 20 m³/s</code>); 181/256 rely on OSM river proximity or have no river term.</p>
+        <p><a href="/FLOOD_METHOD.md" target="_blank" rel="noopener noreferrer">Read FLOOD_METHOD.md</a> for pre-patch <code>v1</code> vs <code>v2</code> deltas, per-district results, and licences.</p>
       </section> },
     ]} />
   </div>

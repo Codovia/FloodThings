@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import L from 'leaflet'
 import { addBasemap, BASEMAP_NOTICE } from './mapBasemap.js'
+import KarnatakaOutlineSvg from './KarnatakaOutlineSvg.jsx'
 import {tileMetadataURL,validatedTileMetadata} from './adminMapProvider.js'
 import useMapResize from './useMapResize.js'
 import { boundary } from './homeGeography.js'
@@ -13,7 +14,7 @@ export default function ShelterMap({points=[],route=null,origin=null,onSelect=nu
   const boundsRef=useRef(navigationBounds)
   choose.current=onSelect;inspect.current=onInspect;boundsRef.current=navigationBounds
   useEffect(()=>{
-    const view=L.map(container.current,{scrollWheelZoom:false,zoomSnap:0.25}).setView([15.1,76.1],6)
+    const view=L.map(container.current,{scrollWheelZoom:true,zoomSnap:0.25}).setView([15.1,76.1],6)
     // Open on Karnataka rather than a fixed southern-India view; selections and bounds refine it later.
     view.fitBounds(L.geoJSON(boundary).getBounds(),{padding:[10,10],maxZoom:7,animate:false})
     map.current=view;layers.current=L.layerGroup().addTo(view)
@@ -70,5 +71,5 @@ export default function ShelterMap({points=[],route=null,origin=null,onSelect=nu
   useEffect(()=>{if(focus&&map.current)map.current.setView([focus.latitude,focus.longitude],15,{animate:true})},[focus?.id,focus?.latitude,focus?.longitude])
   useEffect(()=>{if(navigationBounds&&map.current)map.current.fitBounds(navigationBounds,{padding:[20,20],animate:false})},[navigationBounds])
   useMapResize(map)
-  return <><div ref={container} className="shelter-map" role="region" aria-label={label} />{tileError&&<p className="notice" role="status">{BASEMAP_NOTICE}</p>}</>
+  return <><div style={{position:'relative'}}><div ref={container} className="shelter-map" role="region" aria-label={label} />{tileError&&<KarnatakaOutlineSvg />}</div>{tileError&&<p className="notice" role="status">{BASEMAP_NOTICE}</p>}</>
 }

@@ -1,0 +1,18 @@
+{
+  "version": "karnataka_flood_grid_backtest_v1",
+  "method_version": "flood_grid_v2",
+  "built_at": "2026-12-21T18:28:24+00:00",
+  "event_count": 3,
+  "cell_count": 256,
+  "sources": {
+    "rainfall": "IMD Pune 0.25° daily gridded rainfall (local data/tmp/imd_rain_025/rf25_{year}.grd)",
+    "river": "Open-Meteo Flood API (Copernicus GloFAS v4 deterministic reanalysis)",
+    "static_grid": "data/reference/karnataka_flood_grid_static_v1/cells.json"
+  },
+  "files": {
+    "backtest_results.json": {
+      "bytes": 58244,
+      "sha256": "2eebc10a4114a1e2ae948e1ef7f87b5b0cf1b34e78ece00e6dcee0c7ef1f11f3"
+    }
+  }
+}

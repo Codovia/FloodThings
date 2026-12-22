@@ -3,6 +3,7 @@ import { PageLink } from './AppNavigation.jsx'
 import { LEVEL_COLORS } from './useRisk.js'
 import './HowItWorks.css'
 import ScreenTabs from './ScreenTabs.jsx'
+import { STRINGS } from './strings.js'
 
 // Explains the risk index, the river flood forecast and which machine-learning models failed or work.
 const PIPELINE = [
@@ -12,11 +13,11 @@ const PIPELINE = [
   ['Early warning', 'Suggested alert drafts → an administrator checks and approves → Telegram'],
 ]
 const FACTORS = [
-  ['Forecast rain, next 24 h', 'IMD rain categories: heavy 64.5 mm, very heavy 115.6 mm, extremely heavy 204.5 mm', 'Flood and drainage'],
+  ['Forecast rain, next 24 h', 'Local thresholds from IMD 1995–2024 gridded rainfall (so Agumbe requires heavier rain than Udupi or dry interior districts), with IMD categories shown', 'Flood and drainage'],
   ['Peak hourly rain', 'Short bursts overwhelm drains even when the daily total is modest', 'Drainage'],
-  ['Rain in the past 5 days', 'Wet ground cannot absorb more water, so runoff rises', 'Flood and drainage'],
+  ['Rain in the past 5 days', 'Wet ground cannot absorb more water, scored against each area’s 2-year 5-day rainfall history', 'Flood and drainage'],
   ['River flow forecast', 'GloFAS forecast vs the 2- and 5-year flood levels of the nearest ~5 km model cell (river not verified)', 'Flood'],
-  ['Ground height', 'Low-lying land floods first (Copernicus GLO-90 elevation)', 'Flood'],
+  ['Ground shape and height', 'Slope, local hollows/valleys, and flat coastal lowlands (<10 m) from a 3×3 Copernicus GLO-90 grid', 'Flood and drainage'],
   ['Past floods', 'Satellite-mapped floods from the Global Flood Database (two Udupi floods, 2005 and 2009)', 'Flood'],
   ['Approved citizen reports', 'Recent reports of blocked drains or flooding, checked by an administrator', 'Drainage'],
 ]
@@ -35,7 +36,7 @@ export default function HowItWorks({ navigate }) {
       { id: 'index', label: 'Risk index', content: <>
     <section className="panel" aria-labelledby="how-index">
       <h2 id="how-index">How the flood and drainage risk is calculated</h2>
-      <p>Each factor below adds points when it passes a threshold: IMD's official rain categories where they exist, otherwise project-chosen thresholds that are stated in the panel. The total gives a level, and the <strong>"Why?"</strong> panel on Home shows every factor's value for your place.</p>
+      <p>Each factor below adds points when it passes a threshold: local rainfall thresholds derived from 30 years of IMD 0.25° gridded rainfall (1995–2024, with IMD categories shown), GloFAS return levels, and Copernicus terrain shape (or project-chosen cutoffs stated in the panel). The total gives a level, and the <strong>"Why?"</strong> panel on Home shows every factor's value and local thresholds for your place.</p>
       <div className="how-levels" aria-label="Risk levels">{['low', 'moderate', 'high', 'severe'].map(l => <span key={l} style={{ '--swatch': LEVEL_COLORS[l] }}>{l[0].toUpperCase() + l.slice(1)}</span>)}</div>
       <div className="how-table"><table>
         <thead><tr><th>Factor</th><th>Why it matters</th><th>Affects</th></tr></thead>
@@ -43,6 +44,19 @@ export default function HowItWorks({ navigate }) {
       </table></div>
       <p className="muted">Flood risk is about rivers and low land. Drainage risk is about water that cannot drain away in towns.</p>
       <p className="muted">Separately, the Flood Map's <strong>Rivers</strong> tab compares the 50-run GloFAS river forecast with each river's own 2-, 5- and 10-year flood levels at six points (Krishna, Ghataprabha, Kabini, Netravati, Tungabhadra, Kali). Each point was kept only because its model cell lies on that river in OpenStreetMap and its largest past flows match documented floods.</p>
+    </section>
+      </> },
+      { id: 'zones', label: STRINGS.howItWorks.zonesTabLabel, content: <>
+    <section className="panel" aria-labelledby="how-zones">
+      <h2 id="how-zones">{STRINGS.howItWorks.zonesHeading}</h2>
+      <p>{STRINGS.howItWorks.zonesIntro}</p>
+      <div className="how-table"><table>
+        <thead><tr><th>Zone</th><th>Typical annual rainfall</th><th>Districts</th></tr></thead>
+        <tbody>{STRINGS.howItWorks.zonesRows.map(z => <tr key={z.id}><td><strong>{z.label}</strong></td><td>{z.range}</td><td>{z.count}: {z.districts}</td></tr>)}</tbody>
+      </table></div>
+      <p className="muted">{STRINGS.howItWorks.zonesImdNote}</p>
+      <p>The 3-day statewide flood-risk layer (<code>flood_grid_v2</code>) scores all 256 ~28 km areas across six terms: 24 h rain (<code>R24</code>, 0–3), 72 h rain (<code>R72</code>, 0–2), 5-day antecedent rain (<code>A</code>, 0–2), GLO-90 terrain (<code>T</code>, 0–2), modelled GloFAS river state or OSM proximity fallback (<code>V</code>, 0–5), and history/reports (<code>H</code>, 0–1), with bands 0–3 Low, 4–6 Moderate, 7–9 High, and 10–15 Severe. Only 75 of 256 areas have a modelled GloFAS river cell (<code>rl2 ≥ 20 m³/s</code>).</p>
+      <p><a href="/FLOOD_METHOD.md" target="_blank" rel="noopener noreferrer">Read FLOOD_METHOD.md</a> for exact percentiles, coverage, backtest results, and limitations.</p>
     </section>
       </> },
       { id: 'ml', label: 'AI models', content: <>

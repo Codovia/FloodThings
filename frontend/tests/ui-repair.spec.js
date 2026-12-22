@@ -19,12 +19,33 @@ test('Home weather and Shelters prioritize their own content, with independent p
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 })
 test('tile failure retains exact evidence polygons and stops background requests rather than retrying',async({page})=>{
+ await page.route('**/api/tiles/**',route=>route.abort());
  await page.goto('/flood-map');await expect(page.locator('.intelligence-map path[fill="#dc6047"]')).toHaveCount(56);await expect(page.getByText(/Background tiles are unavailable/)).toBeVisible();await expect(page.locator('.intelligence-map img.leaflet-tile')).toHaveCount(0);await page.getByLabel('Go to district',{exact:true}).selectOption('nic:udupi.nic.in');await expect(page.locator('.intelligence-map path[fill="#dc6047"]')).toHaveCount(56);await openTab(page,'Past floods');await page.locator('.intelligence-map path[fill="#dc6047"]').first().dispatchEvent('click');await expect(page.getByRole('dialog',{name:'Flood evidence details'})).toBeVisible();await expect(page.getByRole('dialog').getByText(/Global Flood Database event \d+/)).toBeVisible();await expect(page.getByRole('dialog').getByText(/not current flooding/)).toBeVisible()
 })
 test('tile DOM carries origin-only identification while application response keeps its privacy header',async({page})=>{
  // Avoid a deliberate failure for this test, while making zero external requests.
+ await page.route('**/api/tiles/**',route=>route.abort());
  await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS1cAAAAASUVORK5CYII=','base64')}));
  const response=await page.goto('/flood-map');expect(response.headers()['referrer-policy']).toBe('same-origin');await expect(page.locator('.intelligence-map img.leaflet-tile').first()).toHaveAttribute('referrerpolicy','origin');await expect(page.locator('.intelligence-map .leaflet-control-attribution')).toContainText('OpenStreetMap');await expect(page.locator('.intelligence-map path[fill="#dc6047"]')).toHaveCount(56)
+})
+
+test('total tile failure renders inline SVG Karnataka outline and never re-requests OSM across routes',async({page})=>{
+ let osmRequests=0
+ await page.route('https://tile.openstreetmap.org/**',route=>{osmRequests++;return route.abort()})
+ await page.route('**/api/tiles/**',route=>route.abort())
+ await page.route('**/tiles/**',route=>route.abort())
+ await page.goto('/')
+ await expect(page.getByText(/Background tiles are unavailable/)).toBeVisible()
+ await expect(page.locator('.karnataka-outline')).toBeVisible()
+ const afterHome=osmRequests
+ expect(afterHome).toBeLessThanOrEqual(1)
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Flood Map',exact:true}).click()
+ await expect(page.getByText(/Background tiles are unavailable/)).toBeVisible()
+ await expect(page.locator('.karnataka-outline')).toBeVisible()
+ expect(osmRequests).toBe(afterHome)
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Shelters',exact:true}).click()
+ await expect(page.locator('.karnataka-outline')).toBeVisible()
+ expect(osmRequests).toBe(afterHome)
 })
 
 // Not a risk test: answer live-risk requests in the browser (see liveData.js). Registered last, so it runs first.

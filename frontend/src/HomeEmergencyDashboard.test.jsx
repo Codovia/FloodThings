@@ -9,7 +9,7 @@ vi.mock('./LocationDirectorySelector.jsx',()=>({default:({onChoose,onDistrict})=
 const point={name:'GPS-selected point',latitude:13.4,longitude:74.7,accuracy_m:40,kind:'gps'}
 const props=()=>({point,session:{data:{retrieved_at:new Date().toISOString(),current:{valid_at:new Date().toISOString(),temperature_c:27,precipitation_mm:1,interval_seconds:900},forecast:[]},freshness:'fresh',loading:false,error:null,refresh:vi.fn()},location:{message:'GPS test receipt',status:'inside',request:vi.fn()},choosePoint:vi.fn(),chooseDistrict:vi.fn(),navigate:vi.fn()})
 const unsupported={status:'unsupported',message:'No verified association.'}
-beforeEach(()=>vi.stubGlobal('fetch',vi.fn(async()=>({ok:true,json:async()=>unsupported}))))
+beforeEach(()=>{mapProps.current=null;vi.stubGlobal('fetch',vi.fn(async()=>({ok:true,json:async()=>unsupported})))})
 afterEach(()=>{cleanup();vi.unstubAllGlobals();vi.useRealTimers()})
 it('shows weather and exact unavailable flood wording while removing Home historical/shelter calls and content',async()=>{
  render(<HomeEmergencyDashboard {...props()}/>);await settle()
@@ -20,7 +20,7 @@ it('shows weather and exact unavailable flood wording while removing Home histor
 })
 it('district-only fallback cannot display cached default weather or invent a point',async()=>{
  const p=props();render(<HomeEmergencyDashboard {...p} point={null} districtId="fixture" district={{name:'Fixture district'}}/>);
- expect(screen.queryByRole('heading',{name:'27 °C'})).toBeNull();expect(mapProps.current.point).toBeNull();expect(fetch.mock.calls.map(([u])=>u).sort()).toEqual(['/api/official/districts','/api/official/warnings'])
+ expect(screen.queryByRole('heading',{name:'27 °C'})).toBeNull();expect(mapProps.current.point).toBeNull();expect(fetch.mock.calls.map(([u])=>u).sort()).toEqual(['/api/official/districts','/api/official/warnings?district_id=fixture'])
  fireEvent.click(screen.getByText('Choose district only'));expect(p.chooseDistrict).toHaveBeenCalledWith({id:'test-district',name:'Fixture district'})
  fireEvent.click(screen.getByText('Choose fixture locality'));expect(p.choosePoint).toHaveBeenCalledWith(expect.objectContaining({locality_id:'test-only'}))
 })
@@ -53,4 +53,9 @@ it('highlights the official IMD, SACHET and 24 h prediction cards and passes dis
  expect(screen.queryByRole('table')).toBeNull();expect(screen.queryByRole('heading',{name:'Seven-day forecast'})).toBeNull()
  expect(mapProps.current).toHaveProperty('districts');expect(mapProps.current.kind).toBe('flood');mapProps.current.onKind('drainage')
  await waitFor(()=>expect(mapProps.current.kind).toBe('drainage'))
+})
+it('phones keep the map unloaded until asked, even with a chosen place',async()=>{
+ vi.stubGlobal('matchMedia',()=>({matches:false,addEventListener(){},removeEventListener(){}}))
+ render(<HomeEmergencyDashboard {...props()}/>);await settle()
+ expect(mapProps.current).toBeNull()
 })

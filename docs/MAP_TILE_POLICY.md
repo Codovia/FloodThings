@@ -32,12 +32,14 @@ routes are not included. The global `same-origin` privacy header and the backend
 session/CSRF protections are unchanged.
 
 Ordinary viewport requests use browser HTTP caching. There is no tile proxy,
-User-Agent substitution, address rotation, prefetch, offline download,
-cache bypass or automatic host switching. Idle tile updates and a small normal
-viewport buffer limit unnecessary requests. The first tile error removes only
-the basemap and stops further requests from that layer; reviewed polygons,
-markers, coordinate selection and their independent source attribution remain.
-The notice makes missing background coverage explicit.
+User-Agent substitution, address rotation, prefetch, offline download of OSM,
+cache bypass, or automatic retries/re-attempts of a failed host (progression is
+strictly one-way down the configured fallback chain, never back to a demoted
+host). Idle tile updates and a small normal viewport buffer limit unnecessary
+requests. The first tile error removes only the basemap and stops further
+requests from that layer; reviewed polygons, markers, coordinate selection and
+their independent source attribution remain. The notice makes missing background
+coverage explicit.
 
 A bounded alternative-provider review did not establish a suitable new provider
 without another permission/configuration step. [CARTO's official basemap FAQ](https://docs.carto.com/faqs/carto-basemaps)
@@ -95,3 +97,41 @@ Local, ignored receipts and screenshots:
 No backend, database schema, geographic evidence or model artifact changed.
 Historical flooding is not live flooding; modelled heavy rainfall is not flood
 probability, shelter approval or an automated warning.
+
+## 2026-12-20 — Provider chain and session-demotion policy (Task 1a)
+
+To eliminate blank-map failures when public tile hosts block or throttle traffic
+while strictly preserving upstream tile-usage etiquette:
+
+- **OSM is one configured secondary provider, never retried.** A single
+  `tileerror` removes the OSM layer and demotes OSM for the rest of the browser
+  session (`sessionStorage['floodpulse.basemap.demoted.osm'] = '1'`). OSM is
+  never re-attempted within that session across route changes or map remounts.
+- **Configured provider chain (strictly one-way):**
+  1. **Self-hosted Karnataka raster (z6–z12)** — when configured via
+     `VITE_BASEMAP_SELF_HOSTED_URL` / `VITE_BASEMAP_SELF_HOSTED_ATTRIBUTION`.
+     Must be generated from a licence-compatible source preserving commercial
+     eligibility; the hosting/CDN target is a pending human infrastructure
+     decision and is not silently chosen.
+  2. **Configured secondary provider (standard OpenStreetMap)** — with
+     `referrerPolicy: 'origin'`, visible attribution, idle updates, and zero
+     retries.
+  3. **Inline SVG district outline** — on total provider failure, maps render an
+     inline SVG Karnataka/district outline (`.karnataka-outline`) alongside the
+     notice so geographic context remains legible.
+- **No step in the chain is OSM-retried.** There is no tile proxy, User-Agent
+  spoofing, prefetch, or bulk/offline OSM download.
+- Geographic overlays and coordinate selection remain usable; a missing
+  background does not establish flood absence.
+
+### Task 1d implementation note (2026-12-20)
+- Per operator decision, the self-hosted z6–z12 Karnataka raster is served same-origin at `/api/tiles/karnataka/{z}/{x}/{y}.png` (`backend/app/basemap_tiles.py`), rendered with Pillow from `data/reference/karnataka_districts_adm2_v1/districts.geojson` (ODbL 1.0), `karnatakaHomeBoundary.json` (CC BY 2.5 IN), and `karnataka_river_points_v1/points.json`, and cached in-memory + in `FLOODPULSE_RISK_CACHE_DIR` (`/cache`).
+- On total failure of both `/api/tiles/karnataka` and `tile.openstreetmap.org`, `KarnatakaOutlineSvg` renders the 30 simplified ADM2 district polygons inline (`.karnataka-outline`) alongside `BASEMAP_NOTICE`.
+
+## 2026-12-22 — OpenStreetMap is the primary basemap
+
+Owner request: show a geographic map (towns, rivers, roads). The chain is now
+OpenStreetMap, then the self-hosted Karnataka raster, then the inline SVG
+outline. This supersedes the Task 1a/1d order above. One-way demotion, visible
+attribution, origin-only referrer and no retries are unchanged. OSMF tiles are
+best-effort and for light use; a larger public launch needs its own provider review.

@@ -41,7 +41,7 @@ it('warns that a network-estimate district may be wrong, and asks for a place wi
   const { rerender } = render(<ImdCard official={state(data)} point={{ ...point, kind: 'network' }} />)
   expect(screen.getByText('Approximate network location — the district may be wrong.')).toBeTruthy()
   rerender(<ImdCard official={state({ ...data, imd: { status: 'not_requested', message: 'x' } })} point={null} />)
-  expect(screen.getByText(/Choose your place to see its official IMD district warning/)).toBeTruthy()
+  expect(screen.getByText(/Choose your district to see official warnings/)).toBeTruthy()
 })
 
 it('shows the IMD 3-hour nowcast in IMD wording, a quiet nowcast plainly, and never an expired one as current', () => {
