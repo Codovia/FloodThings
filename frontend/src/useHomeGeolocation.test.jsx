@@ -28,12 +28,26 @@ const mountAndRequest = () => {
   return hook
 }
 
-it('never auto-requests GPS or IP geolocation on first-run mount', () => {
+it('asks the device once as Home opens, without any network location estimate', () => {
   const h = mount()
-  expect(get).not.toHaveBeenCalled()
+  expect(get).toHaveBeenCalledTimes(1)
   expect(fetch).not.toHaveBeenCalled()
   expect(selected).not.toHaveBeenCalled()
-  expect(h.result.current.status).toBe('idle')
+  expect(h.result.current.status).toBe('requesting')
+})
+
+it('does not ask by itself when a point is already set, a place was chosen, or another page is open', () => {
+  renderHook(() => useHomeGeolocation(true, revision, true, selected, onFallback)).unmount()
+  renderHook(() => useHomeGeolocation(false, revision, false, selected, onFallback)).unmount()
+  renderHook(() => useHomeGeolocation(true, { current: 1 }, false, selected, onFallback)).unmount()
+  expect(get).not.toHaveBeenCalled()
+})
+
+it('asks again on returning to Home only if leaving cancelled the first request', async () => {
+  const h = mount()
+  h.rerender({ active: false }); h.rerender({ active: true }); expect(get).toHaveBeenCalledTimes(2)
+  await act(async () => { failure({ code: 1 }); await flushMicrotasks() }); expect(h.result.current.status).toBe('denied')
+  h.rerender({ active: false }); h.rerender({ active: true }); expect(get).toHaveBeenCalledTimes(2)
 })
 
 it('explicit request makes one bounded GPS lookup and retains the actual Karnataka point and accuracy', async () => {

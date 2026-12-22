@@ -55,7 +55,8 @@ export default function App() {
  const homePoint=homeGpsUnusable?null:selectedPoint
  const session=useWeatherSession(selectedPoint,path==='/'&&!!homePoint)
  const manualRevision=useRef(0)
- const homeLocation=useHomeGeolocation(path==='/',manualRevision,!!selectedPoint||!!districtId,next=>{if(!next||next.kind==='network'||!inKarnatakaBbox(next.latitude,next.longitude)){setSelectedPoint(null);return}setSelectedPoint(next)},()=>setSelectedPoint(null))
+ // The device's own location replaces a district remembered from an earlier visit (it stays stored as the fallback).
+ const homeLocation=useHomeGeolocation(path==='/',manualRevision,!!selectedPoint,next=>{if(!next||next.kind==='network'||!inKarnatakaBbox(next.latitude,next.longitude)){setSelectedPoint(null);return}setDistrictId('');setDistrict(null);setSelectedPoint(next)},()=>setSelectedPoint(null))
  const point=selectedPoint || DEFAULT_POINT
  // A located or tapped point is shown by its place name and PIN code on every page; weather still uses selectedPoint.
  const place=usePlaceLookup(selectedPoint)

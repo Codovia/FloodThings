@@ -10,9 +10,7 @@ export const GPS_TIMEOUT_MS = 10000
 export const REFINE_MS = LOCATE_WAIT_MS
 export const MAX_WEATHER_ACCURACY_M = 10000 // Approximate point weather policy, not geographic certification.
 export const MAX_CITY_ACCURACY_M = 5000 // Names above this radius are not local identity evidence.
-const ATTEMPT_FLAG = 'floodpulse-home-location-attempted'
-// Coordinates stay in React memory. Only a non-location tab-session attempt flag is stored.
-function markAttempted() { try { sessionStorage.setItem(ATTEMPT_FLAG, '1') } catch { /* Storage may be blocked; the in-memory guard still applies. */ } }
+// Coordinates stay in React memory; nothing about the location is stored.
 const CLIENT_SOURCE = { provider: 'BigDataCloud', url: 'https://www.bigdatacloud.com/free-api/free-reverse-geocode-to-city-api' }
 async function clientName(gps, job) {
   const params = new URLSearchParams({ localityLanguage: 'en' })
@@ -42,8 +40,9 @@ export async function preselectDistrictFromIp(signal) {
   }
 }
 
-export default function useHomeGeolocation(active, manualRevision, hasSelection, onSelect, onFallback = null) {
+export default function useHomeGeolocation(active, manualRevision, hasPoint, onSelect, onFallback = null) {
   const pending = useRef(null), live = useRef(active), select = useRef(onSelect), fallback = useRef(onFallback)
+  const autoAsked = useRef(false)
   live.current = active; select.current = onSelect; fallback.current = onFallback
   const [state, setState] = useState({ status: 'idle', message: 'Choose your Karnataka district, or use your location for local weather and risk.', gps: null })
   function cancel() {
@@ -55,7 +54,7 @@ export default function useHomeGeolocation(active, manualRevision, hasSelection,
     if (window.isSecureContext !== true) { setState(s => ({ ...s, status: 'insecure', message: 'Location requires a secure connection. Choose your district or search for a place instead.' })); return }
     if (!navigator.geolocation?.watchPosition && !navigator.geolocation?.getCurrentPosition) { setState(s => ({ ...s, status: 'unsupported', message: 'Location access is unavailable in this browser. Choose your district or search for a place instead.' })); return }
     const job = { revision: manualRevision.current, timer: null, controller: new AbortController(), gps: new AbortController() }; pending.current = job
-    setState(s => ({ ...s, status: 'requesting', message: 'Waiting for location permission… You can also choose a district or search for a place.' }))
+    setState(s => ({ ...s, status: 'requesting', message: 'Finding your location. If your browser asks, choose Allow. You can also choose a district.' }))
     function finish(message, status) {
       if (pending.current !== job || !live.current || job.revision !== manualRevision.current) return false
       clearTimeout(job.timer); pending.current = null
@@ -116,7 +115,7 @@ export default function useHomeGeolocation(active, manualRevision, hasSelection,
         if (pending.current !== job || !live.current || job.revision !== manualRevision.current || job.controller.signal.aborted) return
         if (response.ok && body.status === 'available' && body.accuracy_supported === true && body.geometry_verification === 'provider_locality_polygon_covers_accuracy' && body.source?.provider === 'MapTiler' && typeof body.name === 'string' && body.name.trim() && body.name.length <= 322) {
           const named = { ...gps, name: body.name, name_source: body.source, name_feature_id: body.feature_id, provider_context_label: body.context_label, administrative_identity_status: body.administrative_identity_status }
-          finish(); setState({ status: coverage, message: `Your device location (±${Math.round(accuracy)} m). Place name is approximate; your district filter is unchanged.`, gps: named }); select.current(named)
+          finish(); setState({ status: coverage, message: `Your device location (±${Math.round(accuracy)} m). Place name is approximate.`, gps: named }); select.current(named)
         } else {
           finish(); setState({ status: coverage, message: `Your device location (±${Math.round(accuracy)} m). The place name is unavailable; search for your town to name it.` + (coverage === 'outside' ? ' Your location is outside Karnataka.' : coverage === 'uncertain' ? ' Border coverage uncertain.' : ''), gps })
         }
@@ -125,10 +124,13 @@ export default function useHomeGeolocation(active, manualRevision, hasSelection,
           finish(); setState({ status: coverage, message: `Your device location (±${Math.round(accuracy)} m). The place name is unavailable; search for your town to name it.` + (coverage === 'outside' ? ' Your location is outside Karnataka.' : coverage === 'uncertain' ? ' Border coverage uncertain.' : ''), gps })
         }
       } })()
-    }, error => error?.name === 'AbortError' ? undefined : error?.code === undefined ? finish('Location access is blocked by this browser. Choose your district or search for a place instead.', 'unavailable') : fallbackToDistrict(error.code === 1 ? 'Location permission was denied. Choose your district or search for a place instead.' : error.code === 3 ? 'Location request timed out. Choose your district or try again.' : 'Location could not be determined. Choose your district or search for a place instead.', error.code === 1 ? 'denied' : error.code === 3 ? 'timeout' : 'unavailable'))
+    }, error => error?.name === 'AbortError' ? undefined : error?.code === undefined ? finish('Location access is blocked by this browser. Choose your district or search for a place instead.', 'unavailable') : fallbackToDistrict(error.code === 1 ? 'Location permission was denied. Allow location for this site in your browser and reload, or choose your district.' : error.code === 3 ? 'Location request timed out. Choose your district or try again.' : 'Location could not be determined. Choose your district or search for a place instead.', error.code === 1 ? 'denied' : error.code === 3 ? 'timeout' : 'unavailable'))
   }
+  // Opening Home asks the device once per page load, unless a place was already chosen in this visit.
+  // Leaving Home before an answer cancels the request, so the next visit to Home asks again.
   useEffect(() => {
-    return () => { if (pending.current) { clearTimeout(pending.current.timer); pending.current.gps?.abort(); pending.current.controller?.abort(); pending.current = null; setState(s => ({ ...s, status: 'cancelled', message: 'Location request cancelled when leaving Home. Choose a district or use my location.' })) } }
-  }, [active]) // Explicit user trigger only; never auto-requests GPS or IP geolocation on mount.
+    if (active && !autoAsked.current && !hasPoint && manualRevision.current === 0) { autoAsked.current = true; request() }
+    return () => { if (pending.current) { autoAsked.current = false; clearTimeout(pending.current.timer); pending.current.gps?.abort(); pending.current.controller?.abort(); pending.current = null; setState(s => ({ ...s, status: 'cancelled', message: 'Location request cancelled when leaving Home. Choose a district or use my location.' })) } }
+  }, [active])
   return { ...state, request, cancel }
 }
